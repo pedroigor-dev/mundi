@@ -17,6 +17,8 @@ export type SearchResponse = {
   warnings: string[];
   pagesVisited: number;
   fetchedAt: string;
+  webPages?: { url: string; title: string; status: 'link' | 'extracted' | 'unrecognized' | 'unavailable' }[];
+  searchProvider?: string;
 };
 
 export async function searchExercises(subject: string, topic: string, signal: AbortSignal): Promise<SearchResponse> {

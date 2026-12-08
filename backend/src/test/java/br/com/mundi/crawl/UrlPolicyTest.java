@@ -23,4 +23,12 @@ class UrlPolicyTest {
         assertThatThrownBy(() -> policy.verify(URI.create("https://127.0.0.1/"), "127.0.0.1"))
                 .isInstanceOf(IOException.class);
     }
+
+    @Test
+    void blocksCarrierNatAndBenchmarkRanges() {
+        for (String ip : new String[]{"100.64.0.1", "198.18.0.1", "0.1.2.3", "240.0.0.1"}) {
+            assertThatThrownBy(() -> policy.verify(URI.create("https://" + ip + "/"), ip))
+                    .isInstanceOf(IOException.class);
+        }
+    }
 }

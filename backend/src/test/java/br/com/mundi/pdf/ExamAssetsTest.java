@@ -15,6 +15,21 @@ class ExamAssetsTest {
     private final SourceCatalog catalog = mock(SourceCatalog.class);
     private final ExamAssets assets = new ExamAssets(fetcher, catalog);
 
+    @Test
+    void embedsSameHostImageFromDynamicallyDiscoveredSource() throws Exception {
+        when(catalog.all()).thenReturn(List.of());
+        var image = new java.awt.image.BufferedImage(8, 8, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var bytes = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(image, "png", bytes);
+        when(fetcher.fetchImage(java.net.URI.create("https://new-source.example/figure.png"), "new-source.example"))
+                .thenReturn(bytes.toByteArray());
+        var item = new br.com.mundi.search.SearchResult.Exercise("dynamic", "Explique a figura.",
+                "https://new-source.example/questions", "New source", "Questions", "generic-pt-v1", true,
+                "<img src='https://new-source.example/figure.png'>", List.of());
+        assertThat(assets.embed(item, Long.MAX_VALUE)).contains("data:image/png;base64,");
+        verify(fetcher).fetchImage(java.net.URI.create("https://new-source.example/figure.png"), "new-source.example");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"data:image/png;base64,%%%", "data:image/png;base64,", "data:image/png;base64,YWJjZA=="})
     void refusesMalformedBase64AndNonImageContent(String src) {

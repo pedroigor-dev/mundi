@@ -225,6 +225,7 @@ export default function Home() {
           {languageSwitch}
           <Logo size={64} animated />
           <h1>{t.title}</h1>
+          <p className="subject-hint">{t.subjectHint}</p>
           <form onSubmit={submit} noValidate className={busy ? 'prompt busy' : 'prompt'} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
             <div className="prompt-aura" aria-hidden="true">
               <GlyphAura boost={busy ? 1 : focused ? 0.5 : 0} />
@@ -256,13 +257,28 @@ export default function Home() {
           {!found && <div className="empty">
             <p>{result.initialCount > 0
               ? t.removedAll
-              : t.empty}</p>
-            <div className="chips">{subjects.map(subject => <button type="button" disabled={busy} key={subject} onClick={() => { setSubjectInput(subjectLabel(subject, language)); reset(); }}>{subjectLabel(subject, language)}</button>)}</div>
+              : result.webPages?.length ? t.webOnly : t.empty}</p>
+            {!result.webPages?.length && <div className="chips">{subjects.map(subject => <button type="button" disabled={busy} key={subject} onClick={() => { setSubjectInput(subjectLabel(subject, language)); reset(); }}>{subjectLabel(subject, language)}</button>)}</div>}
           </div>}
           <p className="crawl-status">{result.pagesVisited} {result.pagesVisited === 1 ? t.page : t.pages} · {t.review}</p>
           {language === 'en-US' && <p className="translation-note">{t.translationNote}</p>}
           {translating && <p className="crawl-status" role="status">{t.translating}</p>}
           {result.warnings.length > 0 && <details className="crawl-warnings" open><summary>{t.warnings} ({result.warnings.length})</summary><ul>{result.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul></details>}
+
+          {Boolean(result.webPages?.length) && <details className="web-pages" open={!found}>
+            <summary>{t.webTitle} ({result.webPages!.length})</summary>
+            <p>{t.webNote}</p>
+            <ul>{result.webPages!.map(page => <li key={page.url}>
+              <a href={page.url} target="_blank" rel="noopener noreferrer">{page.title} ↗</a>
+              <small>{new URL(page.url).hostname} · {page.status === 'extracted' ? t.webExtracted
+                : page.status === 'unrecognized' ? t.webUnrecognized
+                : page.status === 'unavailable' ? t.webUnavailable : t.webLink}</small>
+            </li>)}</ul>
+          </details>}
+          {result.searchProvider && <p className="search-attribution">{t.webProvider}{' '}
+            <a href={result.searchProvider === 'Mwmbl' ? 'https://mwmbl.org/' : 'https://search.brave.com/'} target="_blank" rel="noreferrer">{result.searchProvider}</a>
+            {result.searchProvider === 'Mwmbl' && <> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a></>}
+          </p>}
 
           {found && <ol ref={listRef} className={scrolls ? 'list scroll' : 'list'}>{result.items.map((item, index) => <li key={item.id} style={{ animationDelay: `${index * 60}ms` }}>
             <span className="num">{String(index + 1).padStart(2, '0')}</span>

@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class UrlPolicy {
     public boolean isAllowed(URI uri, String host) {
-        return "https".equalsIgnoreCase(uri.getScheme()) && host.equalsIgnoreCase(uri.getHost())
+        return host != null && "https".equalsIgnoreCase(uri.getScheme()) && host.equalsIgnoreCase(uri.getHost())
                 && uri.getUserInfo() == null && (uri.getPort() == -1 || uri.getPort() == 443)
                 && uri.getFragment() == null;
     }
@@ -20,9 +20,18 @@ public class UrlPolicy {
         for (var address : InetAddress.getAllByName(uri.getHost())) {
             if (address.isAnyLocalAddress() || address.isLoopbackAddress() || address.isLinkLocalAddress()
                     || address.isSiteLocalAddress() || address.isMulticastAddress()
-                    || (address.getAddress().length == 16 && (address.getAddress()[0] & 0xfe) == 0xfc)) {
+                    || (address.getAddress().length == 16 && (address.getAddress()[0] & 0xfe) == 0xfc)
+                    || reservedV4(address.getAddress())) {
                 throw new IOException("Endereço de rede não permitido.");
             }
         }
+    }
+
+    private boolean reservedV4(byte[] address) {
+        if (address.length != 4) return false;
+        int first = address[0] & 255;
+        int second = address[1] & 255;
+        return first == 0 || first >= 224 || (first == 100 && second >= 64 && second <= 127)
+                || (first == 198 && (second == 18 || second == 19));
     }
 }

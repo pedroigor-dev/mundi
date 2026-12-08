@@ -54,7 +54,7 @@ public class ExamAssets {
                 } else {
                     var target = URI.create(uri);
                     var pageHost = URI.create(exercise.sourceUrl()).getHost();
-                    boolean allowed = catalog.all().stream().anyMatch(source -> source.host().equals(pageHost)
+                    boolean allowed = pageHost.equals(target.getHost()) || catalog.all().stream().anyMatch(source -> source.host().equals(pageHost)
                             && (source.host().equals(target.getHost()) || source.mediaHosts().contains(target.getHost())));
                     if (!allowed) {
                         throw new IOException("Origem da imagem não autorizada.");

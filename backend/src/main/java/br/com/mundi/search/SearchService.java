@@ -28,14 +28,22 @@ public class SearchService {
     private final ExerciseExtractor extractor;
     private final UrlPolicy policy;
     private final ExerciseRegistry registry;
+    private final WebDiscovery discovery;
     private final Semaphore capacity = new Semaphore(1);
 
     public SearchService(SourceCatalog catalog, PageFetcher fetcher, ExerciseExtractor extractor, UrlPolicy policy, ExerciseRegistry registry) {
+        this(catalog, fetcher, extractor, policy, registry, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public SearchService(SourceCatalog catalog, PageFetcher fetcher, ExerciseExtractor extractor, UrlPolicy policy,
+                         ExerciseRegistry registry, WebDiscovery discovery) {
         this.catalog = catalog;
         this.fetcher = fetcher;
         this.extractor = extractor;
         this.policy = policy;
         this.registry = registry;
+        this.discovery = discovery;
     }
 
     public SearchResult search(SearchRequest request) {
@@ -55,6 +63,10 @@ public class SearchService {
 
     private SearchResult collect(SearchRequest request) {
         List<String> warnings = new ArrayList<>();
+        long deadline = System.nanoTime() + java.time.Duration.ofSeconds(65).toNanos();
+        var web = discovery == null ? new WebDiscovery.Result(List.of(), List.of(), List.of(), 0, "")
+                : discovery.discover(request, System.nanoTime() + java.time.Duration.ofSeconds(22).toNanos());
+        warnings.addAll(web.warnings());
         var sources = catalog.all().stream()
                 .filter(source -> TextSearch.normalize(source.subject()).equals(TextSearch.normalize(request.subject())))
                 .toList();
@@ -67,16 +79,16 @@ public class SearchService {
                 warnings.add("Matéria interpretada como " + corrected + ". Confira se era essa a sua intenção.");
             }
         }
-        if (sources.isEmpty()) {
+        if (sources.isEmpty() && discovery == null) {
             // Unknown subjects can still match a topic in the broad publisher indexes.
             sources = catalog.all().stream()
                     .filter(source -> source.name().equals("Brasil Escola")).toList();
             warnings.add("Matéria fora do catálogo: a busca será feita pelo assunto em outras áreas. Confira a pertinência das questões.");
         }
         var exercises = new LinkedHashMap<String, SearchResult.Exercise>();
+        web.items().forEach(item -> exercises.putIfAbsent(item.contentHtml(), item));
         List<String> coverageWarnings = new ArrayList<>();
-        int visited = 0;
-        long deadline = System.nanoTime() + java.time.Duration.ofSeconds(40).toNanos();
+        int visited = web.visited();
         var visitedIndexes = new LinkedHashSet<String>();
         var visitedPages = new LinkedHashSet<URI>();
         for (var source : sources) {
@@ -141,7 +153,7 @@ public class SearchService {
         var items = exercises.values().stream().limit(20).toList();
         registry.remember(items);
         return new SearchResult(items,
-                warnings.stream().distinct().toList(), visited, Instant.now());
+                warnings.stream().distinct().toList(), visited, Instant.now(), web.pages(), web.provider());
     }
 
     private boolean isExerciseLink(String title, URI uri) {

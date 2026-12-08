@@ -42,3 +42,5 @@ h2 span { font-size: 8pt; font-weight: normal; letter-spacing: 0; margin-left: 1
 .references > p { color: #5d6b62; margin-bottom: 16pt; }
 .references li { margin-bottom: 6pt; page-break-inside: avoid; }
 .references a { color: #326850; font-size: 7pt; word-wrap: break-word; }
+
+pre { white-space: pre-wrap; font-size: 9pt; }

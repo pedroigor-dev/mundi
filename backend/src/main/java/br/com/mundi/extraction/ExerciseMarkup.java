@@ -53,7 +53,7 @@ public final class ExerciseMarkup {
         }
 
         var allowed = new Safelist()
-                .addTags("p", "br", "div", "span", "strong", "b", "em", "i", "u", "sub", "sup", "ol", "ul", "li",
+                .addTags("p", "br", "div", "span", "strong", "b", "em", "i", "u", "sub", "sup", "ol", "ul", "li", "pre", "code",
                         "table", "tbody", "thead", "tr", "td", "th", "figure", "figcaption", "blockquote", "img",
                         "math", "mrow", "mi", "mn", "mo", "mfrac", "msup", "msub", "msubsup", "msqrt", "mroot",
                         "mfenced", "mtable", "mtr", "mtd", "mtext", "mspace", "mover", "munder", "munderover",
