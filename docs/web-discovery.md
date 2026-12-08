@@ -1,0 +1,59 @@
+# Busca além do catálogo
+
+O campo de matéria é livre. As 13 sugestões representam o catálogo de extração já especializado,
+não uma lista de valores permitidos. Cada pesquisa também consulta um índice público da web.
+
+## Sem cadastro
+
+Por padrão, o backend usa a [API v2 do Mwmbl](https://api.mwmbl.org/api/v2/docs).
+Não é necessário criar conta ou fornecer chave. A API recebe os termos de matéria/assunto e o IP
+de saída do backend; não recebe os PDFs nem o currículo do desenvolvedor.
+
+O [portal de desenvolvedores](https://developer.mwmbl.org/) anuncia acesso anônimo limitado
+por IP. O cliente mantém intervalo mínimo de dois segundos, cache de 30 minutos/128 consultas,
+no máximo duas consultas por pesquisa e pausa de um minuto após erro HTTP. A disponibilidade,
+a cota e a cobertura pertencem ao provedor e podem mudar.
+
+Os resultados do índice são atribuídos ao Mwmbl na interface sob
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+Essa licença do índice **não substitui os direitos dos autores das páginas e questões**.
+Revise as [condições do provedor](https://developer.mwmbl.org/terms/) antes de uma distribuição comercial.
+
+## Provedor opcional
+
+Para usar uma chave que você já tenha da [Brave Search API](https://api-dashboard.search.brave.com/documentation/services/web-search),
+defina `MUNDI_BRAVE_SEARCH_KEY` no ambiente do **backend** antes de iniciar `npm run dev:api`.
+Com ela definida, o backend escolhe Brave; sem ela, escolhe Mwmbl. A chave não vai para o navegador,
+não deve usar prefixo `NEXT_PUBLIC_` e não deve ser versionada. O script Java não lê `.env.local` do Next.js.
+Nenhuma assinatura ou conta é criada pelo projeto. SearXNG ainda não é um provedor implementado.
+
+## Extração e limites
+
+1. Busca por assunto e matéria; quando há poucos links de exercícios, tenta uma consulta mais curta pelo assunto.
+2. Prioriza títulos/URLs com sinais de exercícios e remove links óbvios de comércio, redes sociais e páginas de tags.
+3. Aceita URLs HTTPS públicas, verifica DNS e robots.txt, limita tempo, tamanho e número de páginas.
+4. Nos domínios conhecidos, usa o adaptador existente. Em outros, procura questões em português
+   explicitamente numeradas com “Questão”/“Exercício” em títulos ou parágrafos.
+5. Sanitiza HTML, mantém imagens do mesmo domínio, fórmulas e blocos de código, e remove marcadores conhecidos de respostas.
+6. Registra questões extraídas para a tradução e o PDF. Artigos, diretórios, páginas em outros idiomas,
+   PDFs externos, bloqueios e estruturas não reconhecidas permanecem como **links de consulta**.
+
+Os resumos da API nunca viram enunciados. Links não são contados como questões nem entram no PDF.
+A interface informa a origem e o estado de cada página. Títulos das páginas externas permanecem no idioma original.
+
+Há até oito links apresentados, quatro tentativas de coleta externa e vinte questões no total.
+O orçamento da descoberta é de 22 segundos, verificado entre operações; uma operação em andamento pode
+acrescentar seu timeout. O catálogo complementa a busca dentro do orçamento de 65 segundos, também verificado
+entre operações. O proxy aguarda até 90 segundos. Não é uma varredura exaustiva da internet.
+
+O índice gratuito tem cobertura irregular em português: encontrar um assunto não garante encontrar uma
+questão extraível. Páginas com autenticação, CAPTCHA, JavaScript necessário, robots indisponível ou bloqueio
+não são contornadas. Para publicar o serviço, aplique limites por usuário/IP e controle de saída de rede
+no ambiente de hospedagem, além das verificações da aplicação.
+
+## Validação
+
+`npm run test:api` cobre respostas dos provedores, URLs malformadas, DNS privado, falhas parciais,
+busca fora do catálogo, separação de links/questões, sanitização e remoção de respostas.
+`npm run build` valida a interface e os contratos TypeScript.
+Testes unitários usam páginas controladas: não dependem da disponibilidade da web e não consomem cota.

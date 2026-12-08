@@ -4,7 +4,7 @@ Java 21 · Spring Boot · Next.js · TypeScript
 
 **Da busca à lista de exercícios, com a origem de cada questão.**
 
-O professor informa matéria e assunto. O Mundi percorre índices educacionais configurados, coleta páginas relacionadas e apresenta exercícios para revisão, remoção e download de um caderno PDF em A4, com imagens e fórmulas incorporadas. O botão PT-BR / EN-US traduz menus, questões e o PDF, com inferência local. O visual usa Three.js com dithering e transições que acompanham a busca real.
+O professor informa matéria e assunto. O Mundi consulta a web pelo Mwmbl (sem chave) ou Brave (opcional), complementa com índices educacionais configurados, coleta páginas relacionadas e apresenta exercícios para revisão, remoção e download de um caderno PDF em A4, com imagens e fórmulas incorporadas. O botão PT-BR / EN-US traduz menus, questões e o PDF, com inferência local. O visual usa Three.js com dithering e transições que acompanham a busca real.
 
 Remake de um projeto pessoal de 2024, inspirado na ferramenta apresentada por [Clewerton Roque](https://www.linkedin.com/feed/update/urn:li:activity:6932708849091006464/).
 
@@ -20,6 +20,8 @@ Remake de um projeto pessoal de 2024, inspirado na ferramenta apresentada por [C
 flowchart LR
     A[Professor: matéria e assunto] --> B[Next.js / React]
     B --> C[API Spring Boot]
+    C --> W[Busca web: Mwmbl ou Brave]
+    W --> E
     C --> D[Catálogo de fontes]
     D --> E[robots.txt e política de URLs]
     E --> F[Índice: descoberta de links relevantes]
@@ -62,7 +64,8 @@ Em macOS/Linux, configure JAVA_HOME para Java 21 e rode `./mvnw spring-boot:run`
 ## O que funciona nesta versão
 
 - Fontes reais de Toda Matéria, Brasil Escola e Mundo Educação, com 13 matérias: Matemática, Português, Ciências, Biologia, História, Geografia, Física, Química, Literatura, Redação, Inglês, Sociologia e Filosofia.
-- Sistema solar incluído em Ciências e Geografia; matérias fora do catálogo podem buscar pelo assunto em índices de outras áreas, com aviso.
+- Busca web para matérias e assuntos livres, além das 13 sugestões. Páginas externas com formato reconhecido viram questões; as demais aparecem como links de consulta, separados do PDF.
+- Sistema solar incluído em Ciências e Geografia; o catálogo complementa a descoberta externa.
 - PT-BR / EN-US para interface, questões e PDF; o original é mantido e a seleção acompanha a troca de idioma.
 - Descoberta por palavras do assunto; normalização de acentos, plural simples e erros de digitação limitados. Correspondências exatas têm prioridade; aproximações recebem aviso.
 - Enunciados estruturados com alternativas, ilustrações, fórmulas, URL de origem e versão do extrator.
@@ -72,7 +75,7 @@ Em macOS/Linux, configure JAVA_HOME para Java 21 e rode `./mvnw spring-boot:run`
 - Imagens e fórmulas incorporadas no arquivo: o PDF pode ser aberto sem conexão. A exportação informa erro quando uma mídia identificada não pode ser preservada.
 - Respeito a robots.txt, intervalo entre acessos, limites de páginas, timeout e cache limitado.
 
-**Escopo da busca:** esta versão percorre fontes cadastradas, não a web inteira. Não há geração por IA, scraping de resultados do Google ou treinamento de modelo. Regras por site são configuráveis em [sources.json](backend/src/main/resources/sources.json).
+**Escopo da busca:** a descoberta não está limitada às fontes cadastradas, mas a cobertura do índice e os formatos extraíveis são limitados. Não há garantia de resultados para qualquer assunto. Não há geração de questões por IA. Veja [provedores, configuração, atribuição e limites](docs/web-discovery.md). Regras especializadas continuam em [sources.json](backend/src/main/resources/sources.json).
 
 O professor deve revisar os enunciados antes de usar a lista. A busca não executa JavaScript remoto nem lê PDFs; alterações no HTML das fontes podem exigir ajustes. Não há contas, banco persistente ou histórico salvo.
 
@@ -85,9 +88,9 @@ Content-Type: application/json
 {"subject":"Matemática","topic":"frações"}
 ```
 
-O retorno contém `items`, `warnings`, `pagesVisited` e `fetchedAt`. Cada item inclui `id`, `prompt`, `sourceUrl`, `sourceName`, `sourceTitle`, `extractorVersion`, `requiresImage`, `contentHtml` sanitizado, `mediaIssues`, `language` e `originalId`.
+O retorno contém `items`, `warnings`, `pagesVisited`, `fetchedAt`, `webPages` (links com estado de coleta) e `searchProvider`. Cada item inclui `id`, `prompt`, `sourceUrl`, `sourceName`, `sourceTitle`, `extractorVersion`, `requiresImage`, `contentHtml` sanitizado, `mediaIssues`, `language` e `originalId`.
 
-`GET /api/v1/subjects` lista matérias configuradas. Campos vazios ou fora dos limites retornam 400; uma busca concorrente retorna 429. Indisponibilidade de uma fonte aparece em `warnings` e pode produzir resultados parciais ou vazios.
+`GET /api/v1/subjects` lista sugestões do catálogo; a pesquisa aceita outras matérias. Campos vazios ou fora dos limites retornam 400; uma busca concorrente retorna 429. Indisponibilidade de uma fonte aparece em `warnings` e pode produzir resultados parciais ou vazios.
 
 ## Baixar o caderno PDF
 
