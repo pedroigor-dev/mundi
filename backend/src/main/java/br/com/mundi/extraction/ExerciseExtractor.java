@@ -22,6 +22,20 @@ public class ExerciseExtractor {
         // Some publishers use buttons for answer choices. Preserve the text, not the controls.
         root.select(".questao-opcao-btn").tagName("div");
         root.select(source.removeSelector()).remove();
+        if (source.discovery() != null && source.discovery().optionListSelector() != null) {
+            for (var options : root.select(source.discovery().optionListSelector())) {
+                int index = 0;
+                for (var option : options.children()) {
+                    if (!option.tagName().equals("li")) continue;
+                    if (!option.text().matches("^[A-Z][).].*")) {
+                        option.prependChild(new Element("b").text((char) ('A' + index) + ") "));
+                    }
+                    option.tagName("div").attr("data-mc-option", "true");
+                    index++;
+                }
+                options.tagName("div");
+            }
+        }
         List<Exercise> exercises = new ArrayList<>();
         for (var heading : root.select(source.headingSelector())) {
             if (!TextSearch.normalize(heading.text()).matches("^(questao|exercicio)\\s+\\d+.*")) {

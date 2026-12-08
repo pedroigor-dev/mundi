@@ -18,7 +18,9 @@ public class TranslationController {
             java.util.Map.entry("physics", "Física"), java.util.Map.entry("chemistry", "Química"),
             java.util.Map.entry("literature", "Literatura"), java.util.Map.entry("writing", "Redação"),
             java.util.Map.entry("english", "Inglês"), java.util.Map.entry("sociology", "Sociologia"),
-            java.util.Map.entry("philosophy", "Filosofia"));
+            java.util.Map.entry("philosophy", "Filosofia"), java.util.Map.entry("python", "Python"),
+            java.util.Map.entry("programming", "Programação"), java.util.Map.entry("law", "Direito"),
+            java.util.Map.entry("constitutional law", "Direito Constitucional"));
     private final TranslationService service;
     private final TranslationClient client;
 

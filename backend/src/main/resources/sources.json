@@ -447,5 +447,112 @@
     "headingSelector": ".question .title-exerc",
     "removeSelector": "script,style,.info-box__bottom,button,input",
     "stopAfterSelector": ".exerc-questoes"
+  },
+  {
+    "name": "Python Brasil — comunidade / Dunossauro",
+    "host": "exercicios.dunossauro.com",
+    "indexUrl": "https://exercicios.dunossauro.com/",
+    "subject": "Python",
+    "contentSelector": "article.md-content__inner",
+    "headingSelector": "h4",
+    "removeSelector": "script,style,nav,footer,.footnote,.headerlink",
+    "version": "python-brasil-v1",
+    "stopBeforeSelector": ".tabbed-set, .pyodide, .admonition",
+    "stopAfterSelector": null,
+    "mediaHosts": [],
+    "discovery": {
+      "subjectAliases": [
+        "Programação",
+        "Programação Python",
+        "Informática"
+      ],
+      "broadTopics": [
+        "Python",
+        "programação Python",
+        "básico",
+        "iniciantes",
+        "introdução"
+      ],
+      "topicAliases": {
+        "variaveis": "estrutura sequencial",
+        "entrada e saida": "estrutura sequencial",
+        "condicionais": "estrutura de decisão",
+        "if else": "estrutura de decisão",
+        "loops": "estrutura de repetição",
+        "lacos": "estrutura de repetição",
+        "lacos de repeticao": "estrutura de repetição",
+        "for e while": "estrutura de repetição",
+        "lista": "listas",
+        "funcao": "funções",
+        "orientacao a objetos": "classes",
+        "poo": "classes"
+      },
+      "linkSelector": "article a[href]"
+    }
+  },
+  {
+    "name": "Quiz Social — questões oficiais da OAB",
+    "host": "conference.quizsocial.com.br",
+    "indexUrl": "https://conference.quizsocial.com.br/oab/disciplina/direito-constitucional/",
+    "subject": "Direito",
+    "contentSelector": "main",
+    "headingSelector": "article > h3",
+    "removeSelector": "script,style,nav,footer,button,input",
+    "version": "quizsocial-oab-v1",
+    "stopBeforeSelector": null,
+    "stopAfterSelector": null,
+    "mediaHosts": [],
+    "discovery": {
+      "subjectAliases": [
+        "Direito Constitucional",
+        "Direito Administrativo",
+        "Direito Civil",
+        "Direito Penal",
+        "Direito Tributário"
+      ],
+      "broadTopics": [
+        "Direito",
+        "OAB"
+      ],
+      "topicAliases": {
+        "constitucional": "direito constitucional",
+        "administrativo": "direito administrativo",
+        "civil": "direito civil",
+        "penal": "direito penal",
+        "tributario": "direito tributário",
+        "trabalhista": "direito do trabalho",
+        "etica": "ética"
+      },
+      "linkSelector": "a[href^=\"/oab/disciplina/\"]",
+      "optionListSelector": "article > ol"
+    }
+  },
+  {
+    "name": "Nominato — questões de concursos / FGV",
+    "host": "nominato.app",
+    "indexUrl": "https://nominato.app/blog/questoes-de-direito-constitucional-com-gabarito/",
+    "subject": "Direito",
+    "contentSelector": "body",
+    "headingSelector": "article.q > .q-topo",
+    "removeSelector": "script,style,nav,footer",
+    "version": "nominato-concursos-v1",
+    "stopBeforeSelector": "details",
+    "stopAfterSelector": null,
+    "mediaHosts": [],
+    "discovery": {
+      "subjectAliases": [
+        "Direito Constitucional"
+      ],
+      "broadTopics": [
+        "Direito",
+        "Constituição"
+      ],
+      "topicAliases": {
+        "constitucional": "direito constitucional",
+        "constituicao federal": "direito constitucional"
+      },
+      "linkSelector": "a[href*=\"/blog/questoes-de-direito-\"]",
+      "optionListSelector": "article.q > ol.q-alts"
+    }
   }
 ]

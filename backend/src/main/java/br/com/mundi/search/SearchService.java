@@ -68,7 +68,7 @@ public class SearchService {
                 : discovery.discover(request, System.nanoTime() + java.time.Duration.ofSeconds(22).toNanos());
         warnings.addAll(web.warnings());
         var sources = catalog.all().stream()
-                .filter(source -> TextSearch.normalize(source.subject()).equals(TextSearch.normalize(request.subject())))
+                .filter(source -> matchesSubject(source, request.subject()))
                 .toList();
         if (sources.isEmpty()) {
             var subjects = catalog.all().stream().map(Source::subject).distinct()
@@ -101,17 +101,33 @@ public class SearchService {
             try {
                 var index = fetcher.fetch(URI.create(source.indexUrl()), source);
                 visited++;
+                var navigation = source.discovery();
+                String topic = navigation == null ? request.topic()
+                        : navigation.topicAliases().getOrDefault(TextSearch.normalize(request.topic()), request.topic());
+                boolean broad = navigation != null && navigation.broadTopics().stream()
+                        .anyMatch(value -> TextSearch.normalize(value).equals(TextSearch.normalize(request.topic())));
+                // Some discipline pages contain questions as well as links to other disciplines.
+                // Match the title, not the whole navigation text, to avoid off-topic exercises.
+                if (navigation != null && (broad || TextSearch.matchesApproximately(index.title(), topic))) {
+                    extractor.extract(index, source, source.indexUrl()).forEach(
+                            exercise -> exercises.putIfAbsent(exercise.contentHtml(), exercise));
+                    visitedPages.add(URI.create(source.indexUrl()));
+                }
                 var candidates = new LinkedHashSet<URI>();
                 var approximate = new LinkedHashSet<URI>();
-                for (var link : index.select("a[href]")) {
+                var specificity = new java.util.HashMap<URI, Long>();
+                for (var link : index.select(navigation == null ? "a[href]" : navigation.linkSelector())) {
                     try {
                         var uri = URI.create(link.absUrl("href"));
                         if (policy.isAllowed(uri, source.host()) && uri.getQuery() == null
-                                && isExerciseLink(link.text(), uri)) {
-                            String title = link.text() + " " + uri.getPath();
-                            if (TextSearch.matches(title, request.topic())) {
+                                && (navigation != null || isExerciseLink(link.text(), uri))) {
+                            String title = link.text() + " " + uri.getPath() + (navigation == null ? "" : " " + source.subject());
+                            specificity.put(uri, TextSearch.tokens(link.text()).stream()
+                                    .filter(word -> !word.startsWith("exercici") && !word.startsWith("quest"))
+                                    .count());
+                            if (broad || TextSearch.matches(title, topic)) {
                                 candidates.add(uri);
-                            } else if (TextSearch.matchesApproximately(title, request.topic())) {
+                            } else if (TextSearch.matchesApproximately(title, topic)) {
                                 approximate.add(uri);
                             }
                         }
@@ -123,7 +139,11 @@ public class SearchService {
                     candidates.addAll(approximate);
                     warnings.add("Busca aproximada: encontramos títulos parecidos com o assunto digitado. Confira se correspondem ao que você procura.");
                 }
-                for (var uri : candidates.stream().limit(3).toList()) {
+                long closest = candidates.stream().mapToLong(uri -> specificity.getOrDefault(uri, Long.MAX_VALUE))
+                        .min().orElse(Long.MAX_VALUE);
+                for (var uri : candidates.stream()
+                        .filter(uri -> navigation == null || broad || specificity.getOrDefault(uri, Long.MAX_VALUE) == closest)
+                        .limit(3).toList()) {
                     if (exercises.size() >= 20 || System.nanoTime() >= deadline) break;
                     if (!visitedPages.add(uri)) continue;
                     try {
@@ -161,6 +181,13 @@ public class SearchService {
         return description.contains("exercici")
                 || description.contains("questoes")
                 || description.contains("questao");
+    }
+
+    private boolean matchesSubject(Source source, String subject) {
+        String normalized = TextSearch.normalize(subject);
+        return TextSearch.normalize(source.subject()).equals(normalized)
+                || source.discovery() != null && source.discovery().subjectAliases().stream()
+                    .anyMatch(alias -> TextSearch.normalize(alias).equals(normalized));
     }
 
     private void report(Source source, IOException exception, List<String> warnings) {

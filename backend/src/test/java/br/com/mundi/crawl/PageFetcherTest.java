@@ -31,7 +31,7 @@ class PageFetcherTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"302,text/plain", "403,text/plain", "404,text/plain", "200,text/html", "200,application/json"})
+    @CsvSource({"302,text/plain", "401,text/plain", "403,text/plain", "429,text/plain", "500,text/plain", "200,text/html", "200,application/json"})
     void refusesUnavailableOrHtmlRobots(int status, String type) throws Exception {
         try (var jsoup = mockStatic(Jsoup.class)) {
             var connection = mock(Connection.class, RETURNS_SELF);
@@ -41,6 +41,24 @@ class PageFetcherTest {
             assertThatThrownBy(() -> new PageFetcher(mock(UrlPolicy.class)).fetch(target, source))
                     .isInstanceOf(IOException.class).hasMessageContaining("robots");
             verify(connection, times(1)).execute();
+        }
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {404, 410})
+    void absentRobotsAllowsPublicHtmlAndCachesTheAbsence(int status) throws Exception {
+        var document = Jsoup.parse("<article><p>Public exercise</p></article>");
+        try (var jsoup = mockStatic(Jsoup.class)) {
+            var connection = mock(Connection.class, RETURNS_SELF);
+            jsoup.when(() -> Jsoup.connect(anyString())).thenReturn(connection);
+            var page = response(200, "text/html", new byte[100]);
+            when(page.parse()).thenReturn(document);
+            var absent = response(status, "text/html", new byte[0]);
+            when(connection.execute()).thenReturn(absent, page);
+            var fetcher = new PageFetcher(mock(UrlPolicy.class));
+            assertThat(fetcher.fetch(target, source).text()).contains("Public exercise");
+            assertThat(fetcher.fetch(target, source).text()).contains("Public exercise");
+            verify(connection, times(2)).execute();
         }
     }
 

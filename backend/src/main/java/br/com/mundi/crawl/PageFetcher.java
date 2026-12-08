@@ -77,7 +77,14 @@ public class PageFetcher {
         }
         URI uri = URI.create("https://" + host + "/robots.txt");
         var response = request(uri, host, 1000);
-        // Conservatively fail closed on missing robots, redirects, blocks and network failures.
+        // RFC 9309 §2.3.1.3: an absent robots file is not a disallow rule.
+        // Explicit blocks (401/403/429), redirects, invalid content and server/network failures still fail closed.
+        if (response.statusCode() == 404 || response.statusCode() == 410) {
+            var rules = new crawlercommons.robots.SimpleRobotRules(
+                    crawlercommons.robots.SimpleRobotRules.RobotRulesMode.ALLOW_ALL);
+            robots.put(host, rules);
+            return rules;
+        }
         if (response.statusCode() != 200 || response.contentType() == null
                 || !response.contentType().toLowerCase(java.util.Locale.ROOT).startsWith("text/plain")
                 || response.bodyAsBytes().length >= 1_000_000) {

@@ -57,6 +57,7 @@ const en: typeof pt = {
 
 export const messages = { 'pt-BR': pt, 'en-US': en };
 const subjectNames: Record<string, string> = {
+  Python: 'Python', Direito: 'Law',
   Matemática: 'Mathematics', Português: 'Portuguese', Ciências: 'Science', Biologia: 'Biology',
   História: 'History', Geografia: 'Geography', Física: 'Physics', Química: 'Chemistry',
   Literatura: 'Literature', Redação: 'Writing', Inglês: 'English', Sociologia: 'Sociology', Filosofia: 'Philosophy',
