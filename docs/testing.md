@@ -1,0 +1,86 @@
+# Verificação de busca e exportação
+
+Rodada executada em 8 de dezembro de 2026, localmente, com Java 21 e o frontend Next.js.
+
+## Resultado
+
+- **114 testes Java aprovados**, sem falhas ou testes ignorados.
+- **55 cenários HTTP no sistema rodando aprovados**, passando pelo proxy Next e pelo backend.
+- **Build de produção e checagem TypeScript aprovados.**
+- Interface conferida no navegador: formulário vazio, assunto numérico, recuperação após erro, busca aproximada com aviso, busca concorrente com 429, remoção de questões, download e remoção de toda a lista.
+- O PDF baixado após remover uma questão continha 14 questões, e o enunciado removido não estava no documento.
+- Backend desligado: proxy retornou 503 com mensagem de indisponibilidade; serviço reiniciado após a verificação.
+
+## Matérias e entradas reais
+
+As contagens são uma observação desta rodada, não uma promessa de estabilidade das fontes externas.
+
+| Matéria | Assunto | Questões |
+| --- | --- | ---: |
+| Matemática | Frações | 20 |
+| Matemática | Equação do segundo grau / equação do 2º grau | 11 |
+| Matemática | Porcentagem | 20 |
+| Matemática | Geometria | 20 |
+| Português | Crase | 15 |
+| Português | Concordância verbal | 20 |
+| Português | Verbos | 20 |
+| Ciências | Células | 20 |
+| Ciências | Cadeia alimentar | 20 |
+| História | Revolução Francesa | 12 |
+| História | Segunda Guerra Mundial | 14 |
+| História | Primeira Guerra Mundial | 11 |
+| Geografia | Clima | 20 |
+| Geografia | Globalização | 20 |
+
+Também foram conferidos acentos omitidos, maiúsculas, espaços excedentes, `craze`, `fracoss`, `Histora` e `Matemtica`. Resultados aproximados recebem aviso. A aproximação não altera números e prioriza correspondências exatas.
+
+## Falhas e limites exercitados
+
+| Área | Casos |
+| --- | --- |
+| Entrada | Campos vazios/nulos, só números, símbolos, emojis, palavras sem assunto, limites de 80/120 caracteres |
+| Contrato HTTP | JSON quebrado, array/booleano no lugar de objeto, tipo de campo incorreto, método e Content-Type não suportados, corpo excedente |
+| Busca | Matéria não cadastrada, assunto inexistente, fonte indisponível, resultados parciais, limite de páginas e de 20 questões, deduplicação |
+| Concorrência | Rejeição de segunda busca e liberação após conclusão/falha |
+| Coleta | robots bloqueando coleta, robots HTML/inválido, redirecionamento, HTTP 403/404/500, conteúdo não HTML e corpo truncado |
+| Cache | Documento devolvido como cópia; uma extração não modifica a próxima busca |
+| Conteúdo | Scripts, eventos HTML, estilos ativos, URLs locais/externas, credenciais e portas indevidas em imagens, SVG com recurso externo |
+| Mídia | Endereço vazio, lazy-load vazio com imagem original válida, base64 corrompido, conteúdo não imagem, excesso de tamanho/quantidade e prazo excedido |
+| PDF | Seleção vazia, repetida, nula, expirada e acima do limite; falha de imagem sem PDF parcial; recuperação após erro de renderização; ordem selecionada |
+| Apresentação PDF | A4, referências, fonte incorporada, imagem de fórmula inline, MathML e SVG |
+
+Textos parecidos com SQL e scripts foram enviados como termos de busca. Retornaram lista vazia; a aplicação não possui execução SQL nem interpretação desses termos como HTML. Isso não substitui uma auditoria de segurança.
+
+## Correções desta rodada
+
+1. Substituído o corte arbitrário do final de palavras por comparação de palavras, plural simples e aproximação limitada.
+2. Rejeitadas buscas sem palavras antes de acessar as fontes.
+3. Acrescentado o índice de Biologia à matéria Ciências, cobrindo cadeia alimentar.
+4. Rejeitados HTML no limite de truncamento e robots com tipo de conteúdo incorreto.
+5. Corrigida imagem com `data-src` vazio; imagens sem endereço geram aviso.
+6. Avisos visíveis e mensagens diferentes para busca sem resultado e lista esvaziada pelo usuário.
+7. Índice sem correspondência não gera aviso de ausência de páginas quando outro índice retornou questões; falhas reais de coleta continuam sendo informadas.
+
+## Como repetir
+
+Testes determinísticos, sem acesso a sites externos:
+
+```powershell
+npm run test:api
+npm run build
+```
+
+Com os dois servidores em execução, teste opcional com acesso real às fontes:
+
+```powershell
+python scripts/verify-live.py
+```
+
+Requer Python 3.9+ e apenas a biblioteca padrão. Executa sequencialmente, sem teste de carga. Grava o relatório em `tmp/live-audit.json` e um PDF de amostra em `tmp/audit-sample.pdf`; ambos ficam fora do Git. O script termina com código 1 se algum contrato/resultado esperado falhar. Mudanças ou indisponibilidade nas fontes podem fazê-lo falhar e exigem investigação.
+
+## Limites conhecidos
+
+- Ciências → sistema solar ainda retornou zero questões compatíveis nos índices configurados. Química não é uma matéria cadastrada separadamente. Esses são casos de cobertura, não de falha HTTP.
+- Busca não varre toda a internet, não percorre toda paginação dos índices e não executa JavaScript remoto. Exercícios presentes só em imagens ou com outra estrutura podem não ser reconhecidos.
+- Correção ortográfica é aproximada, não um corretor universal nem interpretação semântica.
+- Esta rodada não incluiu teste de carga, todas as combinações de navegador/dispositivo, toda a web ou garantia de ausência de vulnerabilidades. A CI continua dependendo de ativação do workflow documentado no README.

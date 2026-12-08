@@ -10,7 +10,7 @@ Uma aplicação Spring com módulos por responsabilidade: `source`, `crawl`, `ex
 
 ## Busca por índices
 
-O catálogo define os índices e os domínios aceitos. A matéria escolhe as fontes; o assunto filtra links relevantes no índice. Atualmente há cinco índices do Toda Matéria. Não existe motor de busca global, travessia recursiva ilimitada nem uso de Google sem API. Páginas fora dos índices não serão descobertas.
+O catálogo define os índices e os domínios aceitos. A matéria escolhe as fontes; o assunto filtra links relevantes no índice. Atualmente há seis índices do Toda Matéria para cinco matérias; Ciências utiliza também o índice de Biologia. Não existe motor de busca global, travessia recursiva ilimitada nem uso de Google sem API. Páginas fora dos índices não serão descobertas.
 
 ## Extração configurável
 
@@ -53,3 +53,7 @@ Os testes JUnit verificam regras de extração, separação de respostas, dedupl
 Há uma exportação ativa por instância (429 para excedentes), prazo de 80 segundos para a fase de imagens e timeout de 100 segundos no proxy Next. Cancelar o download no navegador não garante interrupção do trabalho já iniciado no backend. Renderização ainda ocorre no processo Java; publicação para usuários não confiáveis deve acrescentar isolamento do trabalhador, limites por usuário e controle de memória/CPU.
 
 O layout evita dividir questões quando cabem em uma página, mas permite quebra para questões maiores. O renderer não executa JavaScript ou TeX bruto. A preservação depende do HTML disponível e das regras do extrator, não equivale a uma captura visual universal da página.
+
+## Correspondência de termos
+
+A busca compara palavras normalizadas, plural simples e as variantes de primeiro/segundo grau. Evita correspondência por prefixo arbitrário. Se não houver títulos exatos no índice, admite distância de edição limitada, incluindo troca de letras vizinhas; números e palavras curtas não recebem aproximação. A interface exibe aviso. Matérias com erro de escrita só são interpretadas quando existe uma única correspondência entre as matérias cadastradas. Isso não representa busca semântica.

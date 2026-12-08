@@ -56,8 +56,8 @@ Em macOS/Linux, configure JAVA_HOME para Java 21 e rode `./mvnw spring-boot:run`
 
 ## O que funciona nesta versão
 
-- Fontes reais do Toda Matéria, com índices de Matemática, Português, Ciências, História e Geografia.
-- Descoberta de links por assunto; normalização de acentos e correspondência aproximada de termos.
+- Fontes reais do Toda Matéria, com índices de Matemática, Português, Ciências, História e Geografia; Ciências consulta também o índice de Biologia.
+- Descoberta por palavras do assunto; normalização de acentos, plural simples e erros de digitação limitados. Correspondências exatas têm prioridade; aproximações recebem aviso.
 - Enunciados estruturados com alternativas, ilustrações, fórmulas, URL de origem e versão do extrator.
 - Remoção de gabaritos e controles conhecidos, deduplicação e limite de 20 resultados.
 - Estados de carregamento, erro, ausência de resultados e avisos de falhas parciais.
@@ -118,6 +118,8 @@ Testes cobrem extração sem gabarito, questões com imagem, limites, deduplica�
 A exportação foi validada ponta a ponta pelo navegador: busca de frações, download de 20 questões, conferência dos 46 recursos de imagem distintos e inspeção das 14 páginas renderizadas. Os PDFs coletados e as imagens de revisão ficam em `output/` e `tmp/`, ignorados pelo Git.
 
 A configuração de GitHub Actions está pronta em [verify.yml.example](docs/ci/verify.yml.example). Para ativá-la, copie para `.github/workflows/verify.yml` usando uma credencial autorizada a modificar workflows. Ela executa testes Java e build frontend em cada push e pull request. A automação ainda não está ativa.
+
+Consulte a [matriz de testes e os resultados da auditoria](docs/testing.md): 114 testes Java e 55 cenários HTTP verificados. O teste real opcional pode ser repetido com `python scripts/verify-live.py`.
 
 ## Para estudar e evoluir
 
