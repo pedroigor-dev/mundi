@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+backend/target/
+.env*
+!.env.example
+*.log
+
+AGENTS.md
+CLAUDE.md

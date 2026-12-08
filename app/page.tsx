@@ -1,0 +1,158 @@
+'use client';
+
+import { FormEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import OrbScene from './OrbScene';
+import GlyphAura from './GlyphAura';
+import Ribbons from './Ribbons';
+import LiquidButton from './LiquidButton';
+import Logo from './Logo';
+import { Question, Subject, searchQuestions, subjects, topicsFor } from '../lib/questions';
+
+type Result = { subject: Subject | null; subjectInput: string; term: string; items: Question[] };
+type Phase = 'idle' | 'searching' | 'leaving';
+
+export default function Home() {
+  const [subjectInput, setSubjectInput] = useState('');
+  const [term, setTerm] = useState('');
+  const [error, setError] = useState('');
+  const [result, setResult] = useState<Result | null>(null);
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [edge, setEdge] = useState(false);
+  const [scene, setScene] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [signals, setSignals] = useState({ pulse: 0, burst: 0, deny: 0 });
+  const timers = useRef<number[]>([]);
+  const listRef = useRef<HTMLOListElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const measure = () => setScrolls(Array.from(list.children).reduce((total, item) => total + (item as HTMLElement).offsetHeight, 0) - list.clientHeight > 4);
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [result]);
+
+  useEffect(() => () => timers.current.forEach(id => window.clearTimeout(id)), []);
+
+  const later = (fn: () => void, ms: number) => { timers.current.push(window.setTimeout(fn, ms)); };
+  const signal = (key: 'pulse' | 'burst' | 'deny') => setSignals(current => ({ ...current, [key]: current[key] + 1 }));
+
+  function run(subjectValue: string, termValue: string) {
+    if (phase !== 'idle') return;
+    if (!subjectValue.trim() || !termValue.trim()) {
+      setError('Preencha a matéria e o assunto.');
+      signal('deny');
+      return;
+    }
+    setError('');
+    signal('burst');
+    setEdge(true);
+    const { subject, results } = searchQuestions(subjectValue, termValue);
+    const next = { subject, subjectInput: subjectValue.trim(), term: termValue.trim(), items: results };
+    if (result) {
+      setScene(true);
+      setResult(next);
+      later(() => setEdge(false), 1100);
+      return;
+    }
+    setPhase('searching');
+    setScene(true);
+    later(() => setPhase('leaving'), 2000);
+    later(() => { setResult(next); setPhase('idle'); }, 2500);
+    later(() => setEdge(false), 2900);
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    run(subjectInput, term);
+  }
+
+  function pickTopic(topic: string) {
+    setTerm(topic);
+    run(result?.subject ?? subjectInput, topic);
+  }
+
+  function reset() {
+    setResult(null);
+    setScene(false);
+    requestAnimationFrame(() => document.getElementById('materia')?.focus());
+  }
+
+  const title = result?.subject ? `Exercícios de ${result.subject} · ${result.term}` : 'Lista de exercícios';
+  const found = Boolean(result && result.items.length > 0);
+  const busy = phase !== 'idle';
+
+  return <>
+    <div className="screen stage">
+      <Ribbons active={scene} light />
+      <OrbScene mode={result ? 'results' : 'idle'} see={scene} {...signals} />
+      <div className={edge ? 'edge-glow on' : 'edge-glow'} aria-hidden="true"><span className="wave" /><span className="wave-core" /></div>
+      <header className="top">
+        <button type="button" className="brand" onClick={reset} aria-label="Mundi, voltar ao início"><Logo size={26} /><span>mundi<i>.</i></span></button>
+        <a className="credit" href="https://www.instagram.com/devpedro.js/" target="_blank" rel="noreferrer">Design &amp; Dev · @devpedro</a>
+      </header>
+
+      <main className="center">
+        {!result && <section className={phase === 'leaving' ? 'hero leaving' : 'hero'} key="form" aria-busy={busy}>
+          <Logo size={64} animated />
+          <h1>Ferramenta para buscar exercícios de forma rápida e eficiente</h1>
+          <form onSubmit={submit} noValidate className={busy ? 'prompt busy' : 'prompt'} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
+            <div className="prompt-aura" aria-hidden="true">
+              <GlyphAura boost={busy ? 1 : focused ? 0.5 : 0} />
+            </div>
+            <label className="prompt-label" htmlFor="materia">Matéria:</label>
+            <div className="dark-input">
+              <input id="materia" list="materias" autoComplete="off" placeholder="Ex.: Matemática" value={subjectInput} disabled={busy} onChange={event => { setSubjectInput(event.target.value); setError(''); signal('pulse'); }} aria-invalid={Boolean(error && !subjectInput.trim())} />
+            </div>
+            <datalist id="materias">{subjects.map(subject => <option key={subject} value={subject} />)}</datalist>
+            <label className="prompt-label" htmlFor="assunto">Exercícios sobre:</label>
+            <div className="dark-input">
+              <input id="assunto" autoComplete="off" placeholder="Ex.: frações" value={term} disabled={busy} onChange={event => { setTerm(event.target.value); setError(''); signal('pulse'); }} aria-invalid={Boolean(error && !term.trim())} />
+            </div>
+            <p className="error" role="alert">{error}</p>
+            <LiquidButton type="submit" busy={busy} disabled={busy}>{busy ? 'Buscando…' : 'Gerar exercícios'}</LiquidButton>
+          </form>
+        </section>}
+
+        {result && <section className="results" key="results" aria-live="polite">
+          <div className="results-head">
+            <div>
+              <small>{result.subject ?? result.subjectInput}</small>
+              <h2>{result.term}</h2>
+            </div>
+            <span className="count">{result.items.length} {result.items.length === 1 ? 'exercício' : 'exercícios'}</span>
+          </div>
+
+          {!result.subject && <div className="empty">
+            <p>Não encontrei a matéria “{result.subjectInput}”. Escolha uma destas:</p>
+            <div className="chips">{subjects.map(subject => <button type="button" key={subject} onClick={() => { setSubjectInput(subject); run(subject, result.term); }}>{subject}</button>)}</div>
+          </div>}
+
+          {result.subject && !found && <div className="empty">
+            <p>Nenhum exercício de {result.subject} sobre “{result.term}”. Assuntos disponíveis:</p>
+            <div className="chips">{topicsFor(result.subject).map(topic => <button type="button" key={topic} onClick={() => pickTopic(topic)}>{topic}</button>)}</div>
+          </div>}
+
+          {found && <ol ref={listRef} className={scrolls ? 'list scroll' : 'list'}>{result.items.map((item, index) => <li key={item.id} style={{ animationDelay: `${index * 60}ms` }}>
+            <span className="num">{String(index + 1).padStart(2, '0')}</span>
+            <p>{item.prompt}</p>
+            <button type="button" className="remove" aria-label={`Remover exercício ${index + 1}`} onClick={() => setResult(current => current && { ...current, items: current.items.filter(entry => entry.id !== item.id) })}>×</button>
+          </li>)}</ol>}
+
+          <div className="actions">
+            <button type="button" className="ghost" onClick={reset}>Nova busca</button>
+            {found && <LiquidButton type="button" icon="print" onClick={() => window.print()}>Imprimir / salvar PDF</LiquidButton>}
+          </div>
+        </section>}
+      </main>
+    </div>
+
+    {found && result && <article className="worksheet">
+      <h1>{title}</h1>
+      <p>Nome: __________________________________________ Data: ____ / ____ / ______</p>
+      <ol>{result.items.map(item => <li key={item.id}>{item.prompt}<div className="answer-lines" /></li>)}</ol>
+    </article>}
+  </>;
+}
