@@ -26,6 +26,7 @@ public class ExerciseExtractor {
                 continue;
             }
             List<String> paragraphs = new ArrayList<>();
+            Element fragment = new Element("div");
             boolean requiresImage = false;
             for (Element sibling = heading.nextElementSibling(); sibling != null; sibling = sibling.nextElementSibling()) {
                 if (sibling.is("h1,h2,h3,h4,h5,h6") || matches(sibling, source.stopBeforeSelector())) {
@@ -38,6 +39,7 @@ public class ExerciseExtractor {
                     break;
                 }
                 requiresImage |= !sibling.select("img, svg, math").isEmpty();
+                fragment.appendChild(sibling.clone());
                 if (!text.isBlank()) {
                     paragraphs.add(text);
                 }
@@ -49,8 +51,10 @@ public class ExerciseExtractor {
             if (prompt.length() < 20 || prompt.length() > 4000) {
                 continue;
             }
-            var id = UUID.nameUUIDFromBytes((url + "#" + heading.text()).getBytes(StandardCharsets.UTF_8)).toString();
-            exercises.add(new Exercise(id, prompt, url, source.name(), document.title(), source.version(), requiresImage));
+            var content = ExerciseMarkup.clean(fragment, source, url);
+            var id = UUID.nameUUIDFromBytes((url + "#" + heading.text() + content.html()).getBytes(StandardCharsets.UTF_8)).toString();
+            exercises.add(new Exercise(id, prompt, url, source.name(), document.title(), source.version(), requiresImage,
+                    content.html(), content.issues()));
             if (exercises.size() == 15) {
                 break;
             }

@@ -7,9 +7,12 @@
     "contentSelector": "#article",
     "headingSelector": "h2, h3",
     "removeSelector": "script, style, .answer-contents, .answer-labels, .answer-buttons, .ad-unit, nav, footer, .answer-info, button, input",
-    "version": "2",
+    "version": "3",
     "stopBeforeSelector": ".hidden-content",
-    "stopAfterSelector": ".multiple-choice-wrapper"
+    "stopAfterSelector": ".multiple-choice-wrapper",
+    "mediaHosts": [
+      "static.todamateria.com.br"
+    ]
   },
   {
     "name": "Toda Matéria",
@@ -19,9 +22,12 @@
     "contentSelector": "#article",
     "headingSelector": "h2, h3",
     "removeSelector": "script, style, .answer-contents, .answer-labels, .answer-buttons, .ad-unit, nav, footer, .answer-info, button, input",
-    "version": "2",
+    "version": "3",
     "stopBeforeSelector": ".hidden-content",
-    "stopAfterSelector": ".multiple-choice-wrapper"
+    "stopAfterSelector": ".multiple-choice-wrapper",
+    "mediaHosts": [
+      "static.todamateria.com.br"
+    ]
   },
   {
     "name": "Toda Matéria",
@@ -31,9 +37,12 @@
     "contentSelector": "#article",
     "headingSelector": "h2, h3",
     "removeSelector": "script, style, .answer-contents, .answer-labels, .answer-buttons, .ad-unit, nav, footer, .answer-info, button, input",
-    "version": "2",
+    "version": "3",
     "stopBeforeSelector": ".hidden-content",
-    "stopAfterSelector": ".multiple-choice-wrapper"
+    "stopAfterSelector": ".multiple-choice-wrapper",
+    "mediaHosts": [
+      "static.todamateria.com.br"
+    ]
   },
   {
     "name": "Toda Matéria",
@@ -43,9 +52,12 @@
     "contentSelector": "#article",
     "headingSelector": "h2, h3",
     "removeSelector": "script, style, .answer-contents, .answer-labels, .answer-buttons, .ad-unit, nav, footer, .answer-info, button, input",
-    "version": "2",
+    "version": "3",
     "stopBeforeSelector": ".hidden-content",
-    "stopAfterSelector": ".multiple-choice-wrapper"
+    "stopAfterSelector": ".multiple-choice-wrapper",
+    "mediaHosts": [
+      "static.todamateria.com.br"
+    ]
   },
   {
     "name": "Toda Matéria",
@@ -55,8 +67,11 @@
     "contentSelector": "#article",
     "headingSelector": "h2, h3",
     "removeSelector": "script, style, .answer-contents, .answer-labels, .answer-buttons, .ad-unit, nav, footer, .answer-info, button, input",
-    "version": "2",
+    "version": "3",
     "stopBeforeSelector": ".hidden-content",
-    "stopAfterSelector": ".multiple-choice-wrapper"
+    "stopAfterSelector": ".multiple-choice-wrapper",
+    "mediaHosts": [
+      "static.todamateria.com.br"
+    ]
   }
 ]

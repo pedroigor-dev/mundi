@@ -7,7 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ExerciseExtractorTest {
     private final Source source = new Source("Fixture", "example.com", "https://example.com/index", "Matemática",
-            "article", "h2,h3", ".answer,script,style,.answer-info,button", "1", ".hidden-content", ".multiple-choice-wrapper");
+            "article", "h2,h3", ".answer,script,style,.answer-info,button", "1", ".hidden-content", ".multiple-choice-wrapper", java.util.List.of());
     private final ExerciseExtractor extractor = new ExerciseExtractor();
 
     @Test
