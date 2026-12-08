@@ -15,6 +15,7 @@ Edite `backend/src/main/resources/sources.json` e reinicie o backend. Para mante
 | `stopBeforeSelector` | Interrompe a questão antes de um bloco, por exemplo o contêiner do gabarito |
 | `stopAfterSelector` | Encerra a questão após um bloco que contém todo o enunciado e alternativas |
 | `version` | Versão das regras, devolvida com os resultados |
+| `discovery` | Perfil opcional de aliases, capítulos e alternativas; detalhes abaixo |
 
 1. Confira os termos e o robots.txt da fonte. Não configure sites que exigem autenticação ou contorno de bloqueios.
 2. Identifique um índice com links visíveis no HTML; o crawler não executa JavaScript.
@@ -31,3 +32,24 @@ Ao adicionar uma fonte, teste figuras, imagens de fórmula, MathML/SVG e alterna
 ## Adaptadores adicionais
 
 Brasil Escola usa `.questao-header` e alternativas em `.questao-opcao-btn`: apenas esses botões viram blocos de texto antes da remoção dos controles. Gabarito, feedback e ações são excluídos. Mundo Educação usa `.question .title-exerc` e encerra a extração em `.exerc-questoes`. Ambos usam versão `1` e têm fixtures próprias; nenhuma execução de JavaScript remoto é necessária.
+
+## Python e Direito
+
+- **Python Brasil / Dunossauro:** títulos `h4` em `article.md-content__inner`. Descobre capítulos por links do artigo, inclusive URLs sem a palavra exercício. Para antes de soluções em abas, editores Pyodide e admonitions; mantém código e fórmulas do enunciado.
+- **Quiz Social:** questões da página pública de Direito Constitucional, com `article > h3` e alternativas `article > ol`. O marcador de resposta encerra o conteúdo extraído.
+- **Nominato:** blocos `article.q > .q-topo`, alternativas `ol.q-alts` e parada antes de `details`, que contém o gabarito. Classes que indicam a alternativa correta não são preservadas.
+
+O perfil opcional `discovery` contém:
+
+| Campo | Uso |
+| --- | --- |
+| `subjectAliases` | Matérias equivalentes, como Programação para a fonte Python |
+| `broadTopics` | Consultas gerais autorizadas a percorrer capítulos, como Python ou OAB |
+| `topicAliases` | Termos normalizados para títulos do catálogo, como variaveis → estrutura sequencial |
+| `linkSelector` | Links de capítulos/disciplinas que podem ser descobertos |
+| `optionListSelector` | Listas cujos itens viram alternativas A), B), C), sem duplicar a numeração |
+
+Para tópicos específicos, o título da página deve corresponder ao assunto antes de extrair o índice.
+Entre links correspondentes, priorizam-se os mais específicos. Não substitua um capítulo indisponível
+por outro assunto: a ausência de cobertura deve continuar explícita. Direito Administrativo, por
+exemplo, não deve retornar questões constitucionais quando sua página responde 403.

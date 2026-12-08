@@ -102,3 +102,27 @@ Requer Python 3.9+ e apenas a biblioteca padrão. Executa sequencialmente, sem t
 - Consultas adicionais reais: Literatura / romantismo (20); Filosofia / ética (15); Sociologia / cultura (15); Inglês / simple present (4); Redação / dissertação (4); Astronomia / sistema solar (20, aviso de matéria fora do catálogo).
 - A integridade verificada não garante equivalência pedagógica da tradução. Vocabulário técnico e questões de idiomas precisam de revisão humana. Textos dentro das imagens permanecem no idioma original.
 - Smoke test via Next.js após reiniciar o Spring: busca em inglês, 20 traduções, PDF, rejeição de idioma divergente, expiração e entradas inválidas passaram (`python scripts/verify-translation-live.py`).
+
+## Extração de Python e Direito — 08/12/2026
+
+- 153 testes Java passaram; build de produção Next.js passou.
+- Testes novos cobrem aliases de matéria/assunto, descoberta por capítulos, prioridade de listas sobre links de projetos/dados, assunto sem correspondência, alternativas A–E, remoção de soluções e gabaritos e ausência de substituição de Direito Administrativo por Constitucional após 403.
+- robots.txt 404/410 permite coleta e usa cache; 401/403/429/500 continua bloqueando. Páginas HTML inválidas e destinos privados continuam sujeitos às verificações existentes.
+- Verificação HTTP real pelo proxy Next.js, incluindo exportação e comparação dos enunciados com o texto dos PDFs:
+
+| Matéria / assunto | Questões extraídas | Páginas no PDF | Fonte |
+| --- | ---: | ---: | --- |
+| Programação / Python | 20 | 7 | Python Brasil / Dunossauro |
+| Python / listas | 15 | 6 | Python Brasil / Dunossauro, somente capítulo de listas |
+| Direito / direito constitucional | 5 | 7 | Quiz Social OAB e Nominato FGV |
+
+Os três casos terminaram sem avisos de coleta ou mídia. PDFs incluem enunciados, alternativas quando presentes e referências. Não são apenas uma lista de links. As páginas foram renderizadas para inspeção visual. A cobertura observada depende das fontes públicas e não comprova suporte a todas as áreas do Direito ou todos os assuntos de Python.
+
+Para repetir com frontend e backend iniciados:
+
+```powershell
+python -m pip install pypdf
+python scripts/verify-python-law.py
+```
+
+O script usa páginas reais, consome cota de busca e não faz parte da CI offline. Valida respostas, fontes, enunciados no PDF, numeração, alternativas e referências. Salva os três PDFs e `python-law-verification.json` em `output/pdf/`, ignorado pelo Git. O modo de extração textual `layout` preserva a ordem visual de trechos com fontes distintas, como código inline.

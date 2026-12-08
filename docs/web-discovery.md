@@ -1,6 +1,6 @@
 # Busca além do catálogo
 
-O campo de matéria é livre. As 13 sugestões representam o catálogo de extração já especializado,
+O campo de matéria é livre. As 15 sugestões representam o catálogo de extração já especializado,
 não uma lista de valores permitidos. Cada pesquisa também consulta um índice público da web.
 
 ## Sem cadastro
@@ -41,15 +41,24 @@ Nenhuma assinatura ou conta é criada pelo projeto. SearXNG ainda não é um pro
 Os resumos da API nunca viram enunciados. Links não são contados como questões nem entram no PDF.
 A interface informa a origem e o estado de cada página. Títulos das páginas externas permanecem no idioma original.
 
+Python Brasil/Dunossauro, Quiz Social e Nominato têm adaptadores específicos. Eles extraem
+enunciados do próprio índice quando apropriado e de capítulos relacionados ao assunto.
+Uma busca por listas não inclui capítulos de projetos ou bases de dados só por conterem a palavra
+"lista". Soluções interativas e gabaritos ficam fora das questões; alternativas são normalizadas
+para A), B), C) etc. A cobertura de Direito verificada ao vivo é Direito Constitucional.
+
 Há até oito links apresentados, quatro tentativas de coleta externa e vinte questões no total.
 O orçamento da descoberta é de 22 segundos, verificado entre operações; uma operação em andamento pode
 acrescentar seu timeout. O catálogo complementa a busca dentro do orçamento de 65 segundos, também verificado
 entre operações. O proxy aguarda até 90 segundos. Não é uma varredura exaustiva da internet.
 
 O índice gratuito tem cobertura irregular em português: encontrar um assunto não garante encontrar uma
-questão extraível. Páginas com autenticação, CAPTCHA, JavaScript necessário, robots indisponível ou bloqueio
+questão extraível. Páginas com autenticação, CAPTCHA, JavaScript necessário, falha de rede/servidor no robots ou bloqueio
 não são contornadas. Para publicar o serviço, aplique limites por usuário/IP e controle de saída de rede
 no ambiente de hospedagem, além das verificações da aplicação.
+
+Um `robots.txt` ausente (404/410) permite seguir a coleta limitada. Respostas 401/403/429,
+redirecionamentos, erros 5xx e conteúdo inválido continuam interrompendo o acesso.
 
 ## Validação
 

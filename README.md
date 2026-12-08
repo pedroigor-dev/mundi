@@ -63,8 +63,9 @@ Em macOS/Linux, configure JAVA_HOME para Java 21 e rode `./mvnw spring-boot:run`
 
 ## O que funciona nesta versão
 
-- Fontes reais de Toda Matéria, Brasil Escola e Mundo Educação, com 13 matérias: Matemática, Português, Ciências, Biologia, História, Geografia, Física, Química, Literatura, Redação, Inglês, Sociologia e Filosofia.
-- Busca web para matérias e assuntos livres, além das 13 sugestões. Páginas externas com formato reconhecido viram questões; as demais aparecem como links de consulta, separados do PDF.
+- Fontes reais de Toda Matéria, Brasil Escola, Mundo Educação, Python Brasil/Dunossauro, Quiz Social e Nominato. São 15 matérias sugeridas, incluindo Python e Direito.
+- Exercícios de Python extraídos por capítulo, preservando código e excluindo soluções; questões de Direito Constitucional com alternativas da OAB e de concursos, sem gabarito no enunciado.
+- Busca web para matérias e assuntos livres, além das 15 sugestões. Páginas externas com formato reconhecido viram questões; as demais aparecem como links de consulta, separados do PDF.
 - Sistema solar incluído em Ciências e Geografia; o catálogo complementa a descoberta externa.
 - PT-BR / EN-US para interface, questões e PDF; o original é mantido e a seleção acompanha a troca de idioma.
 - Descoberta por palavras do assunto; normalização de acentos, plural simples e erros de digitação limitados. Correspondências exatas têm prioridade; aproximações recebem aviso.
@@ -130,7 +131,7 @@ A exportação foi validada ponta a ponta pelo navegador: busca de frações, do
 
 A configuração de GitHub Actions está pronta em [verify.yml.example](docs/ci/verify.yml.example). Para ativá-la, copie para `.github/workflows/verify.yml` usando uma credencial autorizada a modificar workflows. Ela executa testes Java e build frontend em cada push e pull request. A automação ainda não está ativa.
 
-Consulte a [matriz de testes e os resultados da auditoria](docs/testing.md): 123 testes Java e quatro testes Python na versão atual; 55 cenários HTTP da auditoria anterior, mais buscas ampliadas e verificações de tradução descritas na matriz. O teste real opcional pode ser repetido com `python scripts/verify-live.py`.
+Consulte a [matriz de testes e os resultados da auditoria](docs/testing.md): 153 testes Java na versão atual; quatro testes Python de tradução e 55 cenários HTTP da auditoria anterior, mais buscas ampliadas e verificações de tradução descritas na matriz. O teste real opcional pode ser repetido com `python scripts/verify-live.py`. Para validar extração e PDFs de Python, listas e Direito Constitucional pelo proxy Next.js, use `python scripts/verify-python-law.py` (requer `pypdf`).
 
 ## Para estudar e evoluir
 

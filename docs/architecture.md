@@ -10,7 +10,7 @@ Uma aplicação Spring com módulos por responsabilidade: `source`, `crawl`, `ex
 
 ## Busca por índices
 
-O catálogo define os índices e os domínios aceitos. A matéria escolhe as fontes; o assunto filtra links relevantes no índice. O catálogo cobre 13 matérias com Toda Matéria, Brasil Escola e Mundo Educação. Ciências consulta índices de Biologia e Geografia para incluir temas como sistema solar. Matérias desconhecidas usam índices do Brasil Escola, com aviso explícito. Não existe motor de busca global, travessia recursiva ilimitada nem uso de Google sem API. Páginas fora dos índices não serão descobertas.
+O catálogo define índices e adaptadores especializados para 15 matérias. A matéria e seus aliases escolhem as fontes; o assunto filtra links relevantes no índice. Toda Matéria, Brasil Escola e Mundo Educação são complementados por Python Brasil/Dunossauro, Quiz Social e Nominato. Ciências consulta índices de Biologia e Geografia para incluir sistema solar. O módulo de descoberta também consulta Mwmbl ou Brave para matérias livres e páginas fora do catálogo, com extração genérica quando o formato é reconhecido. Não há travessia recursiva ilimitada nem garantia de cobertura de qualquer assunto; veja `web-discovery.md`.
 
 ## Extração configurável
 
@@ -21,7 +21,7 @@ Cada fonte define seletores CSS, limites de seção e versão do extrator. Ajust
 - Uma busca ativa por instância; excedentes recebem HTTP 429.
 - Coleta sequencial, intervalo mínimo de um segundo e respeito ao Crawl-delay até cinco segundos. Valores maiores interrompem aquela fonte.
 - Timeout de seis segundos por acesso, corpo limitado a 1 MB, até três páginas de exercícios por índice e um orçamento de 40 segundos verificado entre requisições. A busca termina ao acumular 20 questões. O último acesso pode consumir até seu timeout após o orçamento.
-- robots.txt precisa ser consultado com sucesso. Falhas e redirecionamentos interrompem a coleta. Não há contorno de bloqueios ou autenticação.
+- robots.txt é consultado antes da coleta. Arquivo ausente (404/410) permite seguir com os limites normais. Falhas de rede/servidor, redirecionamentos, conteúdo inválido e respostas 401/403/429 interrompem o acesso. Não há contorno de bloqueios ou autenticação.
 - HTTPS, host exato, sem credenciais na URL, portas alternativas ou redirecionamentos. Endereços privados conhecidos são recusados por DNS.
 - Cache em memória limitado a 50 páginas por dez minutos e 50 regras robots por uma hora. Não persiste ao reiniciar.
 - Falha de uma página produz aviso; resultados de outras páginas continuam disponíveis.
