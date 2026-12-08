@@ -64,10 +64,13 @@ public class PageFetcher {
         if (response.statusCode() != 200) {
             throw new IOException("Não foi possível verificar o robots.txt da fonte.");
         }
-        var rules = new SimpleRobotRulesParser().parseContent(uri.toString(), response.bodyAsBytes(),
-                response.contentType(), List.of("MundiBot"));
+        var rules = parseRobots(uri.toString(), response.bodyAsBytes(), response.contentType());
         robots.put(source.host(), rules);
         return rules;
+    }
+
+    static BaseRobotRules parseRobots(String url, byte[] body, String contentType) {
+        return new SimpleRobotRulesParser().parseContent(url, body, contentType, List.of("mundibot"));
     }
 
     private Connection.Response request(URI uri, String host, long delay) throws IOException {
