@@ -106,4 +106,56 @@ class PageFetcherTest {
             verify(connection, times(1)).execute();
         }
     }
+
+    @ParameterizedTest
+    @CsvSource({"200,application/pdf,valid,true", "200,text/html,valid,false", "302,application/pdf,valid,false", "200,application/pdf,invalid,false", "200,application/pdf,large,false"})
+    void validatesPdfTypeSignatureSizeAndRejectsRedirects(int status, String type, String content, boolean allowed) throws Exception {
+        try (var jsoup = mockStatic(Jsoup.class)) {
+            var connection = mock(Connection.class, RETURNS_SELF);
+            jsoup.when(() -> Jsoup.connect(anyString())).thenReturn(connection);
+            byte[] bytes = content.equals("large") ? new byte[20_000_001]
+                    : (content.equals("valid") ? "%PDF-1.7 test" : "HTML").getBytes(StandardCharsets.US_ASCII);
+            var page = response(status, type, bytes);
+            var rules = robots();
+            when(connection.execute()).thenReturn(rules, page);
+            var fetcher = new PageFetcher(mock(UrlPolicy.class));
+            if (allowed) assertThat(fetcher.fetchPdf(target)).isEqualTo(bytes);
+            else assertThatThrownBy(() -> fetcher.fetchPdf(target)).isInstanceOf(IOException.class);
+            verify(connection).maxBodySize(20_000_001);
+        }
+    }
+
+    @Test void pdfAlsoHonorsRobotsBlocks() throws Exception {
+        try (var jsoup = mockStatic(Jsoup.class)) {
+            var connection = mock(Connection.class, RETURNS_SELF);
+            jsoup.when(() -> Jsoup.connect(anyString())).thenReturn(connection);
+            var rules = response(200, "text/plain", "User-agent: *\nDisallow: /".getBytes(StandardCharsets.UTF_8));
+            when(connection.execute()).thenReturn(rules);
+            assertThatThrownBy(() -> new PageFetcher(mock(UrlPolicy.class)).fetchPdf(target)).isInstanceOf(IOException.class);
+            verify(connection, times(1)).execute();
+        }
+    }
+
+    @Test void retriesOneTerminatedHandshakeButKeepsCertificateValidation() throws Exception {
+        try (var jsoup = mockStatic(Jsoup.class)) {
+            var connection = mock(Connection.class, RETURNS_SELF);
+            jsoup.when(() -> Jsoup.connect(anyString())).thenReturn(connection);
+            var rules = robots();
+            var pdf = response(200, "application/pdf", "%PDF-1.7 test".getBytes(StandardCharsets.US_ASCII));
+            when(connection.execute()).thenReturn(rules)
+                    .thenThrow(new javax.net.ssl.SSLHandshakeException("Remote host terminated the handshake")).thenReturn(pdf);
+            assertThat(new PageFetcher(mock(UrlPolicy.class)).fetchPdf(target)).isNotEmpty();
+            verify(connection, times(3)).execute();
+        }
+    }
+
+    @Test void certificatePathErrorsAreNotRetried() throws Exception {
+        try (var jsoup = mockStatic(Jsoup.class)) {
+            var connection = mock(Connection.class, RETURNS_SELF);
+            jsoup.when(() -> Jsoup.connect(anyString())).thenReturn(connection);
+            when(connection.execute()).thenThrow(new javax.net.ssl.SSLHandshakeException("PKIX path building failed"));
+            assertThatThrownBy(() -> new PageFetcher(mock(UrlPolicy.class)).fetchPdf(target)).isInstanceOf(IOException.class);
+            verify(connection, times(1)).execute();
+        }
+    }
 }

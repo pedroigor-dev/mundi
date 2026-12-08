@@ -106,4 +106,21 @@ class WebDiscoveryTest {
         assertThat(result.pages()).hasSize(1);
         assertThat(result.warnings()).anyMatch(value -> value.contains("preservados"));
     }
+
+    @Test void extractsDirectPdfAndPreservesImportWarnings() throws Exception {
+        var pdf = mock(br.com.mundi.extraction.PdfExerciseExtractor.class);
+        var engine = new WebDiscovery(client, fetcher, policy, catalog, extractor, new GenericExerciseExtractor(), pdf);
+        when(client.search(anyString())).thenReturn(new WebSearchClient.Results(List.of(
+                new WebSearchClient.Hit("https://example.org/exam.pdf", "Prova de balanço patrimonial")), "Mwmbl"));
+        when(fetcher.fetchPdf(any())).thenReturn(new byte[]{1});
+        var exercise = new SearchResult.Exercise("pdf-id", "Enunciado", "https://example.org/exam.pdf#page=2",
+                "Fonte", "Questão 1", "pdf-crop-v1", true, "<img/>", List.of());
+        when(pdf.extract(any(), anyString(), anyString(), anyString(), anyInt(), anyLong()))
+                .thenReturn(new br.com.mundi.extraction.PdfExerciseExtractor.Result(List.of(exercise), List.of("Revisar recorte")));
+        var result = engine.discover(request, deadline());
+        assertThat(result.items()).containsExactly(exercise);
+        assertThat(result.pages().getFirst().status()).isEqualTo("extracted");
+        assertThat(result.warnings()).contains("Revisar recorte");
+        verify(fetcher, never()).fetch(any(), any());
+    }
 }

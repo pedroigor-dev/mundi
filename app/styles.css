@@ -172,3 +172,8 @@ input::-webkit-calendar-picker-indicator { display: none !important; }
 .web-pages a { color: #174c75; text-decoration: underline; overflow-wrap: anywhere; }
 .web-pages small { display: block; color: #666; margin-top: 5px; }
 .rich-question pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.pdf-import { margin: 0 0 18px; font-size: 13px; text-align: left; }
+.pdf-import summary { cursor: pointer; padding: 8px 0; }
+.pdf-import p { line-height: 1.5; }
+.rich-question img.pdf-crop { width: 100%; max-height: none; object-fit: contain; }

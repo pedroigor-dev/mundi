@@ -17,6 +17,8 @@ type Phase = 'idle' | 'searching' | 'leaving';
 export default function Home() {
   const [subjectInput, setSubjectInput] = useState('');
   const [term, setTerm] = useState('');
+  const [pdfUrl, setPdfUrl] = useState('');
+  const [firstQuestion, setFirstQuestion] = useState(1);
   const [error, setError] = useState('');
   const [result, setResult] = useState<Result | null>(null);
   const [phase, setPhase] = useState<Phase>('idle');
@@ -120,7 +122,7 @@ export default function Home() {
 
   async function run(subjectValue: string, termValue: string) {
     if (phase !== 'idle') return;
-    if (!subjectValue.trim() || !termValue.trim()) {
+    if (!pdfUrl.trim() && (!subjectValue.trim() || !termValue.trim())) {
       setError(t.required);
       signal('deny');
       return;
@@ -133,10 +135,22 @@ export default function Home() {
     const controller = new AbortController();
     activeRequest.current = controller;
     try {
-      const query = language === 'en-US'
+      const query = language === 'en-US' && !pdfUrl.trim()
         ? await translateQuery(subjectValue.trim(), termValue.trim(), controller.signal)
         : { subject: subjectValue.trim(), topic: termValue.trim() };
-      const response = await searchExercises(query.subject, query.topic, controller.signal);
+      let response: SearchResponse;
+      if (pdfUrl.trim()) {
+        const imported = await fetch('/api/pdfs/import', { method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: pdfUrl.trim(), topic: termValue.trim(), firstQuestion }),
+          signal: controller.signal });
+        response = await imported.json();
+        if (!imported.ok) throw new Error((response as unknown as { detail: string }).detail);
+        query.subject = subjectValue.trim() || 'Prova em PDF';
+        query.topic = termValue.trim() || 'Questões importadas';
+      } else {
+        response = await searchExercises(query.subject, query.topic, controller.signal);
+      }
       if (controller.signal.aborted) return;
       const original = { ...response, subject: query.subject, term: query.topic, initialCount: response.items.length };
       originalResult.current = original;
@@ -240,7 +254,18 @@ export default function Home() {
               <input id="assunto" maxLength={120} autoComplete="off" placeholder={t.topicExample} value={term} disabled={busy} onChange={event => { setTerm(event.target.value); setError(''); signal('pulse'); }} aria-invalid={Boolean(error && !term.trim())} />
             </div>
             <p className="error" role="alert">{error}</p>
-            <LiquidButton type="submit" busy={busy} disabled={busy}>{translating ? t.translating : busy ? t.searching : t.search}</LiquidButton>
+            <details className="pdf-import">
+              <summary>{language === 'pt-BR' ? 'Importar questões de uma prova em PDF' : 'Import questions from an exam PDF'}</summary>
+              <p>{language === 'pt-BR' ? 'Cole o link HTTPS direto. O assunto é um filtro opcional. Até 20 questões por vez; recortes preservam o idioma original.' : 'Paste a direct HTTPS link. Topic is an optional filter. Up to 20 questions; crops retain the original language.'}</p>
+              <label className="prompt-label" htmlFor="pdf-url">PDF URL</label>
+              <div className="dark-input"><input id="pdf-url" type="url" maxLength={1800} value={pdfUrl}
+                disabled={busy} placeholder="https://…/prova.pdf" onChange={event => setPdfUrl(event.target.value)} /></div>
+              <label className="prompt-label" htmlFor="pdf-first">{language === 'pt-BR' ? 'A partir da questão' : 'Starting at question'}</label>
+              <div className="dark-input"><input id="pdf-first" type="number" min={1} max={999} value={firstQuestion}
+                disabled={busy} onChange={event => setFirstQuestion(Number(event.target.value))} /></div>
+              {pdfUrl && <button type="button" className="ghost" disabled={busy} onClick={() => setPdfUrl('')}>{language === 'pt-BR' ? 'Voltar à busca na web' : 'Back to web search'}</button>}
+            </details>
+            <LiquidButton type="submit" busy={busy} disabled={busy}>{translating ? t.translating : busy ? t.searching : pdfUrl.trim() ? (language === 'pt-BR' ? 'Importar questões' : 'Import questions') : t.search}</LiquidButton>
           </form>
         </section>}
 

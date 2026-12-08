@@ -1,0 +1,166 @@
+package br.com.mundi.extraction;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.time.Duration;
+import org.apache.pdfbox.pdmodel.*;
+import org.apache.pdfbox.pdmodel.font.*;
+import org.junit.jupiter.api.Test;
+import static org.assertj.core.api.Assertions.*;
+
+class PdfExerciseExtractorTest {
+    private final PdfExerciseExtractor extractor = new PdfExerciseExtractor();
+    private long deadline() { return System.nanoTime() + Duration.ofSeconds(30).toNanos(); }
+
+    static void text(PDPageContentStream stream, float x, float y, String value) throws IOException {
+        stream.beginText(); stream.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 11);
+        stream.newLineAtOffset(x, y); stream.showText(value); stream.endText();
+    }
+
+    static void question(PDPageContentStream stream, float x, float y, int number) throws IOException {
+        text(stream, x, y, "QUESTÃO " + number);
+        text(stream, x, y - 20, "Calcule a area da figura: x² + 2 = 6.");
+        stream.setNonStrokingColor(java.awt.Color.BLUE);
+        stream.addRect(x + 10, y - 65, 60, 30); stream.fill();
+        stream.setNonStrokingColor(java.awt.Color.BLACK);
+        for (int i = 0; i < 5; i++) text(stream, x, y - 90 - i * 16, (char) ('A' + i) + ") Alternativa " + (i + 1));
+        stream.setNonStrokingColor(java.awt.Color.GREEN);
+        stream.addRect(x + 10, y - 195, 40, 20); stream.fill();
+        stream.setNonStrokingColor(java.awt.Color.BLACK);
+    }
+
+    static byte[] fixture(boolean columns) throws IOException {
+        try (var doc = new PDDocument()) {
+            var page = new PDPage(); doc.addPage(page);
+            try (var stream = new PDPageContentStream(doc, page)) {
+                question(stream, 35, 700, 1);
+                question(stream, columns ? 330 : 35, columns ? 700 : 420, 2);
+            }
+            var bytes = new ByteArrayOutputStream(); doc.save(bytes); return bytes.toByteArray();
+        }
+    }
+
+    @Test void extractsOneAndTwoColumnsPreservingRasterAndQuestionBoundaries() throws Exception {
+        for (boolean columns : new boolean[]{true, false}) {
+            var result = extractor.extract(fixture(columns), "https://example.org/exam.pdf", "Exam", "", 1, deadline());
+            assertThat(result.items()).hasSize(2);
+            var first = result.items().getFirst();
+            assertThat(first.prompt()).contains("QUESTÃO 1", "x²", "E) Alternativa 5").doesNotContain("QUESTÃO 2");
+            assertThat(first.contentHtml()).contains("data:image/png;base64,");
+            assertThat(first.sourceUrl()).endsWith("#page=1");
+            var image = org.jsoup.Jsoup.parse(first.contentHtml()).selectFirst("img");
+            byte[] png = java.util.Base64.getDecoder().decode(image.attr("src").split(",", 2)[1]);
+            var raster = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
+            boolean blue = false, green = false;
+            for (int y = 0; y < raster.getHeight(); y++) for (int x = 0; x < raster.getWidth(); x++) {
+                if ((raster.getRGB(x, y) & 0xffffff) == 0x0000ff) blue = true;
+                if ((raster.getRGB(x, y) & 0xffffff) == 0x00ff00) green = true;
+            }
+            assertThat(blue).as("vector diagram preserved in crop").isTrue();
+            assertThat(green).as("diagram below the last option label is not trimmed").isTrue();
+        }
+    }
+
+    @Test void filtersTopicAndSupportsStartingAtLaterQuestion() throws Exception {
+        assertThat(extractor.extract(fixture(true), "https://example.org/e.pdf", "Exam", "area", 2, deadline()).items())
+                .singleElement().satisfies(item -> assertThat(item.sourceTitle()).endsWith("questão 2"));
+        assertThat(extractor.extract(fixture(true), "https://example.org/e.pdf", "Exam", "biologia", 1, deadline()).items()).isEmpty();
+    }
+
+    @Test void refusesMalformedScannedOversizedAndExpiredInput() throws Exception {
+        assertThatThrownBy(() -> extractor.extract(new byte[0], "https://example.org/e.pdf", "", "", 1, deadline())).isInstanceOf(IOException.class);
+        assertThatThrownBy(() -> extractor.extract(new byte[20_000_001], "https://example.org/e.pdf", "", "", 1, deadline())).isInstanceOf(IOException.class);
+        assertThatThrownBy(() -> extractor.extract(fixture(true), "https://example.org/e.pdf", "", "", 1, 0)).isInstanceOf(IOException.class);
+        try (var doc = new PDDocument()) {
+            doc.addPage(new PDPage()); var bytes = new ByteArrayOutputStream(); doc.save(bytes);
+            assertThatThrownBy(() -> extractor.extract(bytes.toByteArray(), "https://example.org/e.pdf", "", "", 1, deadline()))
+                    .isInstanceOf(IOException.class).hasMessageContaining("OCR");
+        }
+    }
+
+    @Test void refusesMoreThanSixtyPagesAndRotatedLayouts() throws Exception {
+        try (var doc = new PDDocument()) {
+            for (int i = 0; i < 61; i++) doc.addPage(new PDPage());
+            var bytes = new ByteArrayOutputStream(); doc.save(bytes);
+            assertThatThrownBy(() -> extractor.extract(bytes.toByteArray(), "https://example.org/e.pdf", "", "", 1, deadline()))
+                    .isInstanceOf(IOException.class).hasMessageContaining("60 páginas");
+        }
+        try (var doc = new PDDocument()) {
+            var page = new PDPage(); page.setRotation(90); doc.addPage(page);
+            var bytes = new ByteArrayOutputStream(); doc.save(bytes);
+            assertThatThrownBy(() -> extractor.extract(bytes.toByteArray(), "https://example.org/e.pdf", "", "", 1, deadline()))
+                    .isInstanceOf(IOException.class).hasMessageContaining("orientação");
+        }
+    }
+
+    @Test void retainsContinuationInTheNextColumn() throws Exception {
+        try (var doc = new PDDocument()) {
+            var page = new PDPage(); doc.addPage(page);
+            try (var stream = new PDPageContentStream(doc, page)) {
+                text(stream, 35, 700, "QUESTÃO 1");
+                text(stream, 35, 680, "Enunciado autoral que continua na proxima coluna.");
+                for (int j = 0; j < 5; j++) text(stream, 330, 700 - j * 16, (char) ('A' + j) + ") Alternativa " + (j + 1));
+                question(stream, 330, 500, 2);
+            }
+            var bytes = new ByteArrayOutputStream(); doc.save(bytes);
+            var result = extractor.extract(bytes.toByteArray(), "https://example.org/exam.pdf", "Exam", "", 1, deadline());
+            assertThat(result.items()).hasSize(2);
+            assertThat(org.jsoup.Jsoup.parse(result.items().getFirst().contentHtml()).select("img")).hasSize(2);
+            assertThat(result.items().getFirst().prompt()).contains("E) Alternativa 5").doesNotContain("QUESTÃO 2");
+        }
+    }
+
+    @Test void incompleteChoicesAreNotSilentlyExported() throws Exception {
+        try (var doc = new PDDocument()) {
+            var page = new PDPage(); doc.addPage(page);
+            try (var stream = new PDPageContentStream(doc, page)) {
+                text(stream, 35, 700, "QUESTÃO 1");
+                text(stream, 35, 680, "Este enunciado nao deve aparecer sem todas as alternativas.");
+                text(stream, 35, 660, "A) Primeira alternativa apenas.");
+                question(stream, 35, 420, 2);
+            }
+            var bytes = new ByteArrayOutputStream(); doc.save(bytes);
+            var result = extractor.extract(bytes.toByteArray(), "https://example.org/exam.pdf", "Exam", "", 1, deadline());
+            assertThat(result.items()).hasSize(1);
+            assertThat(result.warnings()).anyMatch(w -> w.contains("cinco alternativas"));
+        }
+    }
+
+    @Test void preservesJpeg2000AndRegistersJbig2Decoder() throws Exception {
+        assertThat(javax.imageio.ImageIO.getImageReadersByFormatName("JBIG2").hasNext()).isTrue();
+        var source = new java.awt.image.BufferedImage(40, 40, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var graphics = source.createGraphics();
+        graphics.setColor(java.awt.Color.RED);
+        graphics.fillRect(0, 0, 40, 40);
+        graphics.dispose();
+        var encoded = new ByteArrayOutputStream();
+        assertThat(javax.imageio.ImageIO.write(source, "JPEG2000", encoded)).isTrue();
+        try (var doc = new PDDocument()) {
+            var page = new PDPage();
+            doc.addPage(page);
+            var embedded = new org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject(
+                    doc, new java.io.ByteArrayInputStream(encoded.toByteArray()),
+                    org.apache.pdfbox.cos.COSName.JPX_DECODE, 40, 40, 8,
+                    org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB.INSTANCE);
+            try (var stream = new PDPageContentStream(doc, page)) {
+                question(stream, 35, 700, 1);
+                stream.drawImage(embedded, 150, 630, 40, 40);
+                question(stream, 35, 420, 2);
+            }
+            var bytes = new ByteArrayOutputStream();
+            doc.save(bytes);
+            var result = extractor.extract(bytes.toByteArray(), "https://example.org/exam.pdf", "Exam", "", 1, deadline());
+            var image = org.jsoup.Jsoup.parse(result.items().getFirst().contentHtml()).selectFirst("img");
+            var png = java.util.Base64.getDecoder().decode(image.attr("src").split(",", 2)[1]);
+            var raster = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
+            boolean red = false;
+            for (int y = 0; y < raster.getHeight(); y++) {
+                for (int x = 0; x < raster.getWidth(); x++) {
+                    int rgb = raster.getRGB(x, y);
+                    if ((rgb >> 16 & 255) > 100 && (rgb >> 8 & 255) < 15 && (rgb & 255) < 15) red = true;
+                }
+            }
+            assertThat(red).as("JPEG2000 figure must not silently disappear").isTrue();
+        }
+    }
+}

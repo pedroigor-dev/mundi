@@ -12,7 +12,10 @@ try {
     if ($Action -eq 'test') {
         & ./mvnw.cmd -B -ntp test
     } else {
-        & ./mvnw.cmd -B -ntp spring-boot:run
+        # INEP omits its intermediate certificate. Allow only its published CA issuer URL.
+        # The downloaded chain must still validate against the JDK's trusted roots.
+        $mundiTls = '-Dcom.sun.security.enableAIAcaIssuers=true -Dcom.sun.security.allowedAIALocations=http://secure.globalsign.com/cacert/rnpicpedugr46ovtlsca2025.crt'
+        & ./mvnw.cmd -B -ntp "-Dspring-boot.run.jvmArguments=$mundiTls" spring-boot:run
     }
     exit $LASTEXITCODE
 } finally {

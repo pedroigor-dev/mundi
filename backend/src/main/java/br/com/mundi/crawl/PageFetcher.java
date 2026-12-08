@@ -22,6 +22,9 @@ public class PageFetcher {
             .maximumSize(50).expireAfterWrite(Duration.ofHours(1)).build();
     private final Cache<String, Document> pages = Caffeine.newBuilder()
             .maximumSize(50).expireAfterWrite(Duration.ofMinutes(10)).build();
+    private final Cache<String, byte[]> pdfs = Caffeine.newBuilder()
+            .maximumWeight(20_000_000).weigher((String key, byte[] value) -> value.length)
+            .expireAfterWrite(Duration.ofMinutes(10)).build();
     private long nextRequestAt;
 
     public PageFetcher(UrlPolicy policy) {
@@ -70,6 +73,27 @@ public class PageFetcher {
         return response.bodyAsBytes();
     }
 
+    public synchronized byte[] fetchPdf(URI uri) throws IOException {
+        policy.verify(uri, uri.getHost());
+        var rules = rulesFor(uri.getHost());
+        long delay = Math.max(1000, rules.getCrawlDelay());
+        if (!rules.isAllowed(uri.toString()) || delay > 5000) {
+            throw new IOException("Coleta do PDF não permitida pela fonte.");
+        }
+        var cached = pdfs.getIfPresent(uri.toString());
+        if (cached != null) return cached.clone();
+        var response = request(uri, uri.getHost(), delay, 20_000_001, 20_000);
+        byte[] bytes = response.bodyAsBytes();
+        if (response.statusCode() != 200 || response.contentType() == null
+                || !response.contentType().toLowerCase(java.util.Locale.ROOT).startsWith("application/pdf")
+                || bytes.length > 20_000_000 || bytes.length < 5
+                || !new String(bytes, 0, 5, java.nio.charset.StandardCharsets.US_ASCII).equals("%PDF-")) {
+            throw new IOException("A fonte não retornou um PDF válido de até 20 MB.");
+        }
+        pdfs.put(uri.toString(), bytes);
+        return bytes.clone();
+    }
+
     private BaseRobotRules rulesFor(String host) throws IOException {
         var cached = robots.getIfPresent(host);
         if (cached != null) {
@@ -100,6 +124,10 @@ public class PageFetcher {
     }
 
     private Connection.Response request(URI uri, String host, long delay) throws IOException {
+        return request(uri, host, delay, 1_000_000, 6000);
+    }
+
+    private Connection.Response request(URI uri, String host, long delay, int maxBytes, int timeout) throws IOException {
         policy.verify(uri, host);
         try {
             Thread.sleep(Math.max(0, nextRequestAt - System.currentTimeMillis()));
@@ -108,9 +136,22 @@ public class PageFetcher {
             throw new IOException("Busca interrompida.", exception);
         }
         try {
-            return Jsoup.connect(uri.toString()).userAgent(AGENT).timeout(6000)
-                    .maxBodySize(1_000_000).followRedirects(false)
-                    .ignoreHttpErrors(true).ignoreContentType(true).execute();
+            for (int attempt = 0; ; attempt++) {
+                try {
+                    return Jsoup.connect(uri.toString()).userAgent(AGENT).timeout(timeout)
+                            .maxBodySize(maxBytes).followRedirects(false)
+                            .ignoreHttpErrors(true).ignoreContentType(true).execute();
+                } catch (javax.net.ssl.SSLHandshakeException exception) {
+                    // Some public exam servers intermittently close a fresh TLS handshake.
+                    // Retry once with the same certificate validation; never retry a certificate-path error.
+                    if (attempt > 0 || !String.valueOf(exception.getMessage()).contains("Remote host terminated")) throw exception;
+                    try { Thread.sleep(delay); }
+                    catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        throw new IOException("Busca interrompida.", interrupted);
+                    }
+                }
+            }
         } finally {
             nextRequestAt = System.currentTimeMillis() + delay;
         }
