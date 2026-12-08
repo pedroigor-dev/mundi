@@ -6,6 +6,8 @@ export type Exercise = {
   sourceTitle: string;
   extractorVersion: string;
   requiresImage: boolean;
+  contentHtml: string;
+  mediaIssues: string[];
 };
 
 export type SearchResponse = {

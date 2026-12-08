@@ -7,6 +7,7 @@ import Ribbons from './Ribbons';
 import LiquidButton from './LiquidButton';
 import Logo from './Logo';
 import { searchExercises, SearchResponse } from '../lib/search-api';
+import { downloadExam } from '../lib/exam-api';
 
 type Result = SearchResponse & { subject: string; term: string };
 type Phase = 'idle' | 'searching' | 'leaving';
@@ -26,14 +27,18 @@ export default function Home() {
   const [scrolls, setScrolls] = useState(false);
   const [subjects, setSubjects] = useState<string[]>([]);
   const activeRequest = useRef<AbortController | null>(null);
+  const activeExport = useRef<AbortController | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   useLayoutEffect(() => {
     const list = listRef.current;
     if (!list) return;
     const measure = () => setScrolls(Array.from(list.children).reduce((total, item) => total + (item as HTMLElement).offsetHeight, 0) - list.clientHeight > 4);
     measure();
+    const observer = new ResizeObserver(measure);
+    Array.from(list.children).forEach(item => observer.observe(item));
     window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
   }, [result]);
 
   useEffect(() => {
@@ -45,6 +50,7 @@ export default function Home() {
     return () => {
       controller.abort();
       activeRequest.current?.abort();
+      activeExport.current?.abort();
       timers.current.forEach(id => window.clearTimeout(id));
     };
   }, []);
@@ -88,6 +94,8 @@ export default function Home() {
 
   function reset() {
     activeRequest.current?.abort();
+    activeExport.current?.abort();
+    setExporting(false);
     timers.current.forEach(id => window.clearTimeout(id));
     timers.current = [];
     setPhase('idle');
@@ -98,7 +106,23 @@ export default function Home() {
     requestAnimationFrame(() => document.getElementById('materia')?.focus());
   }
 
-  const title = result?.subject ? `Exercícios de ${result.subject} · ${result.term}` : 'Lista de exercícios';
+  async function exportPdf() {
+    if (!result || exporting) return;
+    const controller = new AbortController();
+    activeExport.current = controller;
+    setExporting(true);
+    setError('');
+    try {
+      await downloadExam(result.subject, result.term, result.items.map(item => item.id), controller.signal);
+    } catch (cause) {
+      if (!controller.signal.aborted) {
+        setError(cause instanceof Error ? cause.message : 'Não foi possível gerar o PDF.');
+      }
+    } finally {
+      if (!controller.signal.aborted) setExporting(false);
+    }
+  }
+
   const found = Boolean(result && result.items.length > 0);
   const busy = phase !== 'idle';
 
@@ -153,25 +177,24 @@ export default function Home() {
           {found && <ol ref={listRef} className={scrolls ? 'list scroll' : 'list'}>{result.items.map((item, index) => <li key={item.id} style={{ animationDelay: `${index * 60}ms` }}>
             <span className="num">{String(index + 1).padStart(2, '0')}</span>
             <div className="exercise-content">
-              <p>{item.prompt}</p>
+              {item.contentHtml
+                ? <div className="rich-question" dangerouslySetInnerHTML={{ __html: item.contentHtml }} />
+                : <p>{item.prompt}</p>}
               <a className="source-link" href={item.sourceUrl} target="_blank" rel="noreferrer">Fonte: {item.sourceName} ↗</a>
-              {item.requiresImage && <small className="image-notice">Este exercício contém imagem ou fórmula visual. Consulte a fonte.</small>}
+              {item.mediaIssues?.map(issue => <small className="image-notice" key={issue}>{issue}</small>)}
             </div>
-            <button type="button" className="remove" aria-label={`Remover exercício ${index + 1}`} onClick={() => setResult(current => current && { ...current, items: current.items.filter(entry => entry.id !== item.id) })}>×</button>
+            <button type="button" className="remove" disabled={exporting} aria-label={`Remover exercício ${index + 1}`} onClick={() => setResult(current => current && { ...current, items: current.items.filter(entry => entry.id !== item.id) })}>×</button>
           </li>)}</ol>}
 
+          {error && <p className="error export-error" role="alert">{error}</p>}
+          {exporting && <p className="crawl-status" role="status">Preparando o caderno e incorporando imagens e fórmulas…</p>}
           <div className="actions">
-            <button type="button" className="ghost" onClick={reset}>Nova busca</button>
-            {found && <LiquidButton type="button" icon="print" onClick={() => window.print()}>Imprimir / salvar PDF</LiquidButton>}
+            <button type="button" className="ghost" disabled={exporting} onClick={reset}>Nova busca</button>
+            {found && <LiquidButton type="button" icon="print" busy={exporting} disabled={exporting} onClick={exportPdf}>{exporting ? 'Preparando PDF…' : 'Baixar caderno PDF'}</LiquidButton>}
           </div>
         </section>}
       </main>
     </div>
 
-    {found && result && <article className="worksheet">
-      <h1>{title}</h1>
-      <p>Nome: __________________________________________ Data: ____ / ____ / ______</p>
-      <ol>{result.items.map(item => <li key={item.id}><p>{item.prompt}</p><small>Fonte: {item.sourceUrl}</small>{item.requiresImage && <p>Consulte a imagem ou fórmula na página original.</p>}<div className="answer-lines" /></li>)}</ol>
-    </article>}
   </>;
 }
