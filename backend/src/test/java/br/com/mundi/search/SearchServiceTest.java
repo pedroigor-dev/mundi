@@ -115,7 +115,7 @@ class SearchServiceTest {
         var response = service.search(new SearchRequest("Matemática", "frações"));
         assertThat(response.items()).hasSize(20);
         assertThat(response.items().stream().map(SearchResult.Exercise::id).distinct()).hasSize(20);
-        verify(fetcher, times(4)).fetch(any(), eq(source));
+        verify(fetcher, times(3)).fetch(any(), eq(source));
     }
 
     @Test

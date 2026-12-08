@@ -57,23 +57,31 @@ public class SearchService {
         List<String> warnings = new ArrayList<>();
         var sources = catalog.all().stream()
                 .filter(source -> TextSearch.normalize(source.subject()).equals(TextSearch.normalize(request.subject())))
-                .limit(2).toList();
+                .toList();
         if (sources.isEmpty()) {
             var subjects = catalog.all().stream().map(Source::subject).distinct()
                     .filter(subject -> TextSearch.matchesApproximately(subject, request.subject())).toList();
             if (subjects.size() == 1) {
                 String corrected = subjects.getFirst();
-                sources = catalog.all().stream().filter(source -> source.subject().equals(corrected)).limit(2).toList();
+                sources = catalog.all().stream().filter(source -> source.subject().equals(corrected)).toList();
                 warnings.add("Matéria interpretada como " + corrected + ". Confira se era essa a sua intenção.");
             }
         }
         if (sources.isEmpty()) {
-            return new SearchResult(List.of(), List.of("Ainda não há fontes configuradas para essa matéria."), 0, Instant.now());
+            // Unknown subjects can still match a topic in the broad publisher indexes.
+            sources = catalog.all().stream()
+                    .filter(source -> source.name().equals("Brasil Escola")).toList();
+            warnings.add("Matéria fora do catálogo: a busca será feita pelo assunto em outras áreas. Confira a pertinência das questões.");
         }
         var exercises = new LinkedHashMap<String, SearchResult.Exercise>();
         List<String> coverageWarnings = new ArrayList<>();
         int visited = 0;
+        long deadline = System.nanoTime() + java.time.Duration.ofSeconds(40).toNanos();
+        var visitedIndexes = new LinkedHashSet<String>();
+        var visitedPages = new LinkedHashSet<URI>();
         for (var source : sources) {
+            if (exercises.size() >= 20 || System.nanoTime() >= deadline) break;
+            if (!visitedIndexes.add(source.indexUrl())) continue;
             try {
                 var index = fetcher.fetch(URI.create(source.indexUrl()), source);
                 visited++;
@@ -100,6 +108,8 @@ public class SearchService {
                     warnings.add("Busca aproximada: encontramos títulos parecidos com o assunto digitado. Confira se correspondem ao que você procura.");
                 }
                 for (var uri : candidates.stream().limit(3).toList()) {
+                    if (exercises.size() >= 20 || System.nanoTime() >= deadline) break;
+                    if (!visitedPages.add(uri)) continue;
                     try {
                         var page = fetcher.fetch(uri, source);
                         visited++;

@@ -19,6 +19,8 @@ public class ExerciseExtractor {
             return List.of();
         }
         root = root.clone();
+        // Some publishers use buttons for answer choices. Preserve the text, not the controls.
+        root.select(".questao-opcao-btn").tagName("div");
         root.select(source.removeSelector()).remove();
         List<Exercise> exercises = new ArrayList<>();
         for (var heading : root.select(source.headingSelector())) {

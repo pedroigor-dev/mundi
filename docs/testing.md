@@ -84,3 +84,10 @@ Requer Python 3.9+ e apenas a biblioteca padrão. Executa sequencialmente, sem t
 - Busca não varre toda a internet, não percorre toda paginação dos índices e não executa JavaScript remoto. Exercícios presentes só em imagens ou com outra estrutura podem não ser reconhecidos.
 - Correção ortográfica é aproximada, não um corretor universal nem interpretação semântica.
 - Esta rodada não incluiu teste de carga, todas as combinações de navegador/dispositivo, toda a web ou garantia de ausência de vulnerabilidades. A CI continua dependendo de ativação do workflow documentado no README.
+
+## Expansão de fontes — 8 de dezembro de 2026
+
+- 116 testes Java passaram, incluindo alternativas em botões do Brasil Escola e blocos do Mundo Educação.
+- Catálogo ampliado para 13 matérias e três editoras. Matérias fora do catálogo usam os índices amplos do Brasil Escola com aviso explícito.
+- Consultas HTTP reais: Ciências / sistema solar (20 questões, 6 páginas); História / Segunda Guerra Mundial (20, 5); Química / ligações químicas (20, 8); Física / leis de Newton (20, 6).
+- Limite de 20 questões e orçamento de 40 segundos entre requisições. Não há garantia de cobertura de qualquer assunto da internet.

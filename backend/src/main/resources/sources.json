@@ -88,5 +88,364 @@
     "mediaHosts": [
       "static.todamateria.com.br"
     ]
+  },
+  {
+    "name": "Brasil Escola",
+    "host": "exercicios.brasilescola.uol.com.br",
+    "indexUrl": "https://exercicios.brasilescola.uol.com.br/exercicios-matematica",
+    "subject": "Matemática",
+    "version": "1",
+    "mediaHosts": [
+      "static.brasilescola.uol.com.br",
+      "static.mundoeducacao.uol.com.br"
+    ],
+    "contentSelector": ".questoes-area",
+    "headingSelector": ".questao-header",
+    "removeSelector": "script,style,.questao-resposta,.questao-feedback,.questao-acoes,button,input",
+    "stopBeforeSelector": ".questao-acoes",
+    "stopAfterSelector": ".questao-opcoes"
+  },
+  {
+    "name": "Brasil Escola",
+    "host": "exercicios.brasilescola.uol.com.br",
+    "indexUrl": "https://exercicios.brasilescola.uol.com.br/exercicios-gramatica",
+    "subject": "Português",
+    "version": "1",
+    "mediaHosts": [
+      "static.brasilescola.uol.com.br",
+      "static.mundoeducacao.uol.com.br"
+    ],
+    "contentSelector": ".questoes-area",
+    "headingSelector": ".questao-header",
+    "removeSelector": "script,style,.questao-resposta,.questao-feedback,.questao-acoes,button,input",
+    "stopBeforeSelector": ".questao-acoes",
+    "stopAfterSelector": ".questao-opcoes"
+  },
+  {
+    "name": "Brasil Escola",
+    "host": "exercicios.brasilescola.uol.com.br",
+    "indexUrl": "https://exercicios.brasilescola.uol.com.br/exercicios-biologia",
+    "subject": "Ciências",
+    "version": "1",
+    "mediaHosts": [
+      "static.brasilescola.uol.com.br",
+      "static.mundoeducacao.uol.com.br"
+    ],
+    "contentSelector": ".questoes-area",
+    "headingSelector": ".questao-header",
+    "removeSelector": "script,style,.questao-resposta,.questao-feedback,.questao-acoes,button,input",
+    "stopBeforeSelector": ".questao-acoes",
+    "stopAfterSelector": ".questao-opcoes"
+  },
+  {
+    "name": "Brasil Escola",
+    "host": "exercicios.brasilescola.uol.com.br",
+    "indexUrl": "https://exercicios.brasilescola.uol.com.br/exercicios-biologia",
+    "subject": "Biologia",
+    "version": "1",
+    "mediaHosts": [
+      "static.brasilescola.uol.com.br",
+      "static.mundoeducacao.uol.com.br"
+    ],
+    "contentSelector": ".questoes-area",
+    "headingSelector": ".questao-header",
+    "removeSelector": "script,style,.questao-resposta,.questao-feedback,.questao-acoes,button,input",
+    "stopBeforeSelector": ".questao-acoes",
+    "stopAfterSelector": ".questao-opcoes"
+  },
+  {
+    "name": "Brasil Escola",
+    "host": "exercicios.brasilescola.uol.com.br",
+    "indexUrl": "https://exercicios.brasilescola.uol.com.br/exercicios-historia",
+    "subject": "História",
+    "version": "1",
+    "mediaHosts": [
+      "static.brasilescola.uol.com.br",
+      "static.mundoeducacao.uol.com.br"
+    ],
+    "contentSelector": ".questoes-area",
+    "headingSelector": ".questao-header",
+    "removeSelector": "script,style,.questao-resposta,.questao-feedback,.questao-acoes,button,input",
+    "stopBeforeSelector": ".questao-acoes",
+    "stopAfterSelector": ".questao-opcoes"
+  },
+  {
+    "name": "Brasil Escola",
+    "host": "exercicios.brasilescola.uol.com.br",
+    "indexUrl": "https://exercicios.brasilescola.uol.com.br/exercicios-geografia",
+    "subject": "Geografia",
+    "version": "1",
+    "mediaHosts": [
+      "static.brasilescola.uol.com.br",
+      "static.mundoeducacao.uol.com.br"
+    ],
+    "contentSelector": ".questoes-area",
+    "headingSelector": ".questao-header",
+    "removeSelector": "script,style,.questao-resposta,.questao-feedback,.questao-acoes,button,input",
+    "stopBeforeSelector": ".questao-acoes",
+    "stopAfterSelector": ".questao-opcoes"
+  },
+  {
+    "name": "Brasil Escola",
+    "host": "exercicios.brasilescola.uol.com.br",
+    "indexUrl": "https://exercicios.brasilescola.uol.com.br/exercicios-geografia",
+    "subject": "Ciências",
+    "version": "1",
+    "mediaHosts": [
+      "static.brasilescola.uol.com.br",
+      "static.mundoeducacao.uol.com.br"
+    ],
+    "contentSelector": ".questoes-area",
+    "headingSelector": ".questao-header",
+    "removeSelector": "script,style,.questao-resposta,.questao-feedback,.questao-acoes,button,input",
+    "stopBeforeSelector": ".questao-acoes",
+    "stopAfterSelector": ".questao-opcoes"
+  },
+  {
+    "name": "Brasil Escola",
+    "host": "exercicios.brasilescola.uol.com.br",
+    "indexUrl": "https://exercicios.brasilescola.uol.com.br/exercicios-fisica",
+    "subject": "Física",
+    "version": "1",
+    "mediaHosts": [
+      "static.brasilescola.uol.com.br",
+      "static.mundoeducacao.uol.com.br"
+    ],
+    "contentSelector": ".questoes-area",
+    "headingSelector": ".questao-header",
+    "removeSelector": "script,style,.questao-resposta,.questao-feedback,.questao-acoes,button,input",
+    "stopBeforeSelector": ".questao-acoes",
+    "stopAfterSelector": ".questao-opcoes"
+  },
+  {
+    "name": "Brasil Escola",
+    "host": "exercicios.brasilescola.uol.com.br",
+    "indexUrl": "https://exercicios.brasilescola.uol.com.br/exercicios-quimica",
+    "subject": "Química",
+    "version": "1",
+    "mediaHosts": [
+      "static.brasilescola.uol.com.br",
+      "static.mundoeducacao.uol.com.br"
+    ],
+    "contentSelector": ".questoes-area",
+    "headingSelector": ".questao-header",
+    "removeSelector": "script,style,.questao-resposta,.questao-feedback,.questao-acoes,button,input",
+    "stopBeforeSelector": ".questao-acoes",
+    "stopAfterSelector": ".questao-opcoes"
+  },
+  {
+    "name": "Brasil Escola",
+    "host": "exercicios.brasilescola.uol.com.br",
+    "indexUrl": "https://exercicios.brasilescola.uol.com.br/exercicios-literatura",
+    "subject": "Literatura",
+    "version": "1",
+    "mediaHosts": [
+      "static.brasilescola.uol.com.br",
+      "static.mundoeducacao.uol.com.br"
+    ],
+    "contentSelector": ".questoes-area",
+    "headingSelector": ".questao-header",
+    "removeSelector": "script,style,.questao-resposta,.questao-feedback,.questao-acoes,button,input",
+    "stopBeforeSelector": ".questao-acoes",
+    "stopAfterSelector": ".questao-opcoes"
+  },
+  {
+    "name": "Brasil Escola",
+    "host": "exercicios.brasilescola.uol.com.br",
+    "indexUrl": "https://exercicios.brasilescola.uol.com.br/exercicios-redacao",
+    "subject": "Redação",
+    "version": "1",
+    "mediaHosts": [
+      "static.brasilescola.uol.com.br",
+      "static.mundoeducacao.uol.com.br"
+    ],
+    "contentSelector": ".questoes-area",
+    "headingSelector": ".questao-header",
+    "removeSelector": "script,style,.questao-resposta,.questao-feedback,.questao-acoes,button,input",
+    "stopBeforeSelector": ".questao-acoes",
+    "stopAfterSelector": ".questao-opcoes"
+  },
+  {
+    "name": "Brasil Escola",
+    "host": "exercicios.brasilescola.uol.com.br",
+    "indexUrl": "https://exercicios.brasilescola.uol.com.br/exercicios-ingles",
+    "subject": "Inglês",
+    "version": "1",
+    "mediaHosts": [
+      "static.brasilescola.uol.com.br",
+      "static.mundoeducacao.uol.com.br"
+    ],
+    "contentSelector": ".questoes-area",
+    "headingSelector": ".questao-header",
+    "removeSelector": "script,style,.questao-resposta,.questao-feedback,.questao-acoes,button,input",
+    "stopBeforeSelector": ".questao-acoes",
+    "stopAfterSelector": ".questao-opcoes"
+  },
+  {
+    "name": "Brasil Escola",
+    "host": "exercicios.brasilescola.uol.com.br",
+    "indexUrl": "https://exercicios.brasilescola.uol.com.br/exercicios-sociologia",
+    "subject": "Sociologia",
+    "version": "1",
+    "mediaHosts": [
+      "static.brasilescola.uol.com.br",
+      "static.mundoeducacao.uol.com.br"
+    ],
+    "contentSelector": ".questoes-area",
+    "headingSelector": ".questao-header",
+    "removeSelector": "script,style,.questao-resposta,.questao-feedback,.questao-acoes,button,input",
+    "stopBeforeSelector": ".questao-acoes",
+    "stopAfterSelector": ".questao-opcoes"
+  },
+  {
+    "name": "Brasil Escola",
+    "host": "exercicios.brasilescola.uol.com.br",
+    "indexUrl": "https://exercicios.brasilescola.uol.com.br/exercicios-filosofia",
+    "subject": "Filosofia",
+    "version": "1",
+    "mediaHosts": [
+      "static.brasilescola.uol.com.br",
+      "static.mundoeducacao.uol.com.br"
+    ],
+    "contentSelector": ".questoes-area",
+    "headingSelector": ".questao-header",
+    "removeSelector": "script,style,.questao-resposta,.questao-feedback,.questao-acoes,button,input",
+    "stopBeforeSelector": ".questao-acoes",
+    "stopAfterSelector": ".questao-opcoes"
+  },
+  {
+    "name": "Mundo Educação",
+    "host": "exercicios.mundoeducacao.uol.com.br",
+    "indexUrl": "https://exercicios.mundoeducacao.uol.com.br/exercicios-matematica",
+    "subject": "Matemática",
+    "version": "1",
+    "mediaHosts": [
+      "static.brasilescola.uol.com.br",
+      "static.mundoeducacao.uol.com.br"
+    ],
+    "contentSelector": ".main__left",
+    "headingSelector": ".question .title-exerc",
+    "removeSelector": "script,style,.info-box__bottom,button,input",
+    "stopAfterSelector": ".exerc-questoes"
+  },
+  {
+    "name": "Mundo Educação",
+    "host": "exercicios.mundoeducacao.uol.com.br",
+    "indexUrl": "https://exercicios.mundoeducacao.uol.com.br/exercicios-gramatica",
+    "subject": "Português",
+    "version": "1",
+    "mediaHosts": [
+      "static.brasilescola.uol.com.br",
+      "static.mundoeducacao.uol.com.br"
+    ],
+    "contentSelector": ".main__left",
+    "headingSelector": ".question .title-exerc",
+    "removeSelector": "script,style,.info-box__bottom,button,input",
+    "stopAfterSelector": ".exerc-questoes"
+  },
+  {
+    "name": "Mundo Educação",
+    "host": "exercicios.mundoeducacao.uol.com.br",
+    "indexUrl": "https://exercicios.mundoeducacao.uol.com.br/exercicios-biologia",
+    "subject": "Ciências",
+    "version": "1",
+    "mediaHosts": [
+      "static.brasilescola.uol.com.br",
+      "static.mundoeducacao.uol.com.br"
+    ],
+    "contentSelector": ".main__left",
+    "headingSelector": ".question .title-exerc",
+    "removeSelector": "script,style,.info-box__bottom,button,input",
+    "stopAfterSelector": ".exerc-questoes"
+  },
+  {
+    "name": "Mundo Educação",
+    "host": "exercicios.mundoeducacao.uol.com.br",
+    "indexUrl": "https://exercicios.mundoeducacao.uol.com.br/exercicios-biologia",
+    "subject": "Biologia",
+    "version": "1",
+    "mediaHosts": [
+      "static.brasilescola.uol.com.br",
+      "static.mundoeducacao.uol.com.br"
+    ],
+    "contentSelector": ".main__left",
+    "headingSelector": ".question .title-exerc",
+    "removeSelector": "script,style,.info-box__bottom,button,input",
+    "stopAfterSelector": ".exerc-questoes"
+  },
+  {
+    "name": "Mundo Educação",
+    "host": "exercicios.mundoeducacao.uol.com.br",
+    "indexUrl": "https://exercicios.mundoeducacao.uol.com.br/exercicios-historia",
+    "subject": "História",
+    "version": "1",
+    "mediaHosts": [
+      "static.brasilescola.uol.com.br",
+      "static.mundoeducacao.uol.com.br"
+    ],
+    "contentSelector": ".main__left",
+    "headingSelector": ".question .title-exerc",
+    "removeSelector": "script,style,.info-box__bottom,button,input",
+    "stopAfterSelector": ".exerc-questoes"
+  },
+  {
+    "name": "Mundo Educação",
+    "host": "exercicios.mundoeducacao.uol.com.br",
+    "indexUrl": "https://exercicios.mundoeducacao.uol.com.br/exercicios-geografia",
+    "subject": "Geografia",
+    "version": "1",
+    "mediaHosts": [
+      "static.brasilescola.uol.com.br",
+      "static.mundoeducacao.uol.com.br"
+    ],
+    "contentSelector": ".main__left",
+    "headingSelector": ".question .title-exerc",
+    "removeSelector": "script,style,.info-box__bottom,button,input",
+    "stopAfterSelector": ".exerc-questoes"
+  },
+  {
+    "name": "Mundo Educação",
+    "host": "exercicios.mundoeducacao.uol.com.br",
+    "indexUrl": "https://exercicios.mundoeducacao.uol.com.br/exercicios-geografia",
+    "subject": "Ciências",
+    "version": "1",
+    "mediaHosts": [
+      "static.brasilescola.uol.com.br",
+      "static.mundoeducacao.uol.com.br"
+    ],
+    "contentSelector": ".main__left",
+    "headingSelector": ".question .title-exerc",
+    "removeSelector": "script,style,.info-box__bottom,button,input",
+    "stopAfterSelector": ".exerc-questoes"
+  },
+  {
+    "name": "Mundo Educação",
+    "host": "exercicios.mundoeducacao.uol.com.br",
+    "indexUrl": "https://exercicios.mundoeducacao.uol.com.br/exercicios-fisica",
+    "subject": "Física",
+    "version": "1",
+    "mediaHosts": [
+      "static.brasilescola.uol.com.br",
+      "static.mundoeducacao.uol.com.br"
+    ],
+    "contentSelector": ".main__left",
+    "headingSelector": ".question .title-exerc",
+    "removeSelector": "script,style,.info-box__bottom,button,input",
+    "stopAfterSelector": ".exerc-questoes"
+  },
+  {
+    "name": "Mundo Educação",
+    "host": "exercicios.mundoeducacao.uol.com.br",
+    "indexUrl": "https://exercicios.mundoeducacao.uol.com.br/exercicios-quimica",
+    "subject": "Química",
+    "version": "1",
+    "mediaHosts": [
+      "static.brasilescola.uol.com.br",
+      "static.mundoeducacao.uol.com.br"
+    ],
+    "contentSelector": ".main__left",
+    "headingSelector": ".question .title-exerc",
+    "removeSelector": "script,style,.info-box__bottom,button,input",
+    "stopAfterSelector": ".exerc-questoes"
   }
 ]
