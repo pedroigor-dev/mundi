@@ -43,6 +43,31 @@ class SearchServiceTest {
     }
 
     @Test
+    void discoversQuestionsEvenWhenLinkDoesNotSayExercises() throws Exception {
+        var history = new Source("Fixture", "example.com", "https://example.com/historia", "História",
+                "article", "h2", ".answer", "1", null, null, List.of());
+        when(catalog.all()).thenReturn(List.of(history));
+        when(fetcher.fetch(URI.create(history.indexUrl()), history)).thenReturn(Jsoup.parse("""
+                <a href="/questoes-segunda-guerra-mundial/">Questões sobre a Segunda Guerra Mundial</a>
+                <a href="/segunda-guerra-mundial/">Resumo sobre a Segunda Guerra Mundial</a>
+                <a href="https://evil.org/questoes-segunda-guerra-mundial/">Questões sobre a Segunda Guerra Mundial</a>
+                """, history.indexUrl()));
+        var questions = URI.create("https://example.com/questoes-segunda-guerra-mundial/");
+        when(fetcher.fetch(questions, history)).thenReturn(Jsoup.parse("""
+                <article><h2>Questão 1</h2>
+                <p>Explique duas consequências da Segunda Guerra Mundial para a Europa.</p></article>
+                """));
+
+        var response = service.search(new SearchRequest("História", "Segunda Guerra Mundial"));
+
+        assertThat(response.items()).hasSize(1);
+        assertThat(response.items().getFirst().sourceUrl()).isEqualTo(questions.toString());
+        assertThat(response.pagesVisited()).isEqualTo(2);
+        assertThat(response.warnings()).isEmpty();
+        verify(fetcher, times(2)).fetch(any(), eq(history));
+    }
+
+    @Test
     void unsupportedSubjectDoesNotAccessNetwork() {
         when(catalog.all()).thenReturn(List.of(source));
         assertThat(service.search(new SearchRequest("Química", "átomos")).warnings()).isNotEmpty();

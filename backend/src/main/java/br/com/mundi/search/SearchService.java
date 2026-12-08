@@ -72,7 +72,7 @@ public class SearchService {
                         var uri = URI.create(link.absUrl("href"));
                         if (policy.isAllowed(uri, source.host()) && uri.getQuery() == null
                                 && TextSearch.matches(link.text(), request.topic())
-                                && TextSearch.normalize(link.text() + uri.getPath()).contains("exercici")) {
+                                && isExerciseLink(link.text(), uri)) {
                             candidates.add(uri);
                         }
                     } catch (IllegalArgumentException ignored) {
@@ -105,6 +105,13 @@ public class SearchService {
         registry.remember(items);
         return new SearchResult(items,
                 warnings.stream().distinct().toList(), visited, Instant.now());
+    }
+
+    private boolean isExerciseLink(String title, URI uri) {
+        String description = TextSearch.normalize(title + " " + uri.getPath());
+        return description.contains("exercici")
+                || description.contains("questoes")
+                || description.contains("questao");
     }
 
     private void report(Source source, IOException exception, List<String> warnings) {
