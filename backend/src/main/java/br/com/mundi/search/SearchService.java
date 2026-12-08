@@ -39,8 +39,9 @@ public class SearchService {
     }
 
     public SearchResult search(SearchRequest request) {
-        if (TextSearch.tokens(request.topic()).isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe um assunto específico.");
+        if (!TextSearch.hasMeaningfulText(request.subject()) || !TextSearch.hasMeaningfulText(request.topic())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Informe uma matéria e um assunto com palavras; apenas números ou símbolos não são suficientes.");
         }
         if (!capacity.tryAcquire()) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Há uma coleta em andamento. Tente novamente em instantes.");
@@ -53,13 +54,22 @@ public class SearchService {
     }
 
     private SearchResult collect(SearchRequest request) {
+        List<String> warnings = new ArrayList<>();
         var sources = catalog.all().stream()
                 .filter(source -> TextSearch.normalize(source.subject()).equals(TextSearch.normalize(request.subject())))
                 .limit(2).toList();
         if (sources.isEmpty()) {
+            var subjects = catalog.all().stream().map(Source::subject).distinct()
+                    .filter(subject -> TextSearch.matchesApproximately(subject, request.subject())).toList();
+            if (subjects.size() == 1) {
+                String corrected = subjects.getFirst();
+                sources = catalog.all().stream().filter(source -> source.subject().equals(corrected)).limit(2).toList();
+                warnings.add("Matéria interpretada como " + corrected + ". Confira se era essa a sua intenção.");
+            }
+        }
+        if (sources.isEmpty()) {
             return new SearchResult(List.of(), List.of("Ainda não há fontes configuradas para essa matéria."), 0, Instant.now());
         }
-        List<String> warnings = new ArrayList<>();
         var exercises = new LinkedHashMap<String, SearchResult.Exercise>();
         int visited = 0;
         for (var source : sources) {
@@ -67,17 +77,26 @@ public class SearchService {
                 var index = fetcher.fetch(URI.create(source.indexUrl()), source);
                 visited++;
                 var candidates = new LinkedHashSet<URI>();
+                var approximate = new LinkedHashSet<URI>();
                 for (var link : index.select("a[href]")) {
                     try {
                         var uri = URI.create(link.absUrl("href"));
                         if (policy.isAllowed(uri, source.host()) && uri.getQuery() == null
-                                && TextSearch.matches(link.text(), request.topic())
                                 && isExerciseLink(link.text(), uri)) {
-                            candidates.add(uri);
+                            String title = link.text() + " " + uri.getPath();
+                            if (TextSearch.matches(title, request.topic())) {
+                                candidates.add(uri);
+                            } else if (TextSearch.matchesApproximately(title, request.topic())) {
+                                approximate.add(uri);
+                            }
                         }
                     } catch (IllegalArgumentException ignored) {
                         // Malformed links in third-party HTML are not valid crawl targets.
                     }
+                }
+                if (candidates.isEmpty() && !approximate.isEmpty()) {
+                    candidates.addAll(approximate);
+                    warnings.add("Busca aproximada: encontramos títulos parecidos com o assunto digitado. Confira se correspondem ao que você procura.");
                 }
                 for (var uri : candidates.stream().limit(3).toList()) {
                     try {

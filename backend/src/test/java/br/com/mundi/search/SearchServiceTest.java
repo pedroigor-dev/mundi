@@ -68,6 +68,93 @@ class SearchServiceTest {
     }
 
     @Test
+    void approximateSearchIsExplicitAndExactMatchesTakePriority() throws Exception {
+        when(catalog.all()).thenReturn(List.of(source));
+        when(fetcher.fetch(URI.create(source.indexUrl()), source)).thenReturn(Jsoup.parse("""
+                <a href="/exercicios-crase">Exercícios de crase</a>
+                <a href="/exercicios-frase">Exercícios de frase</a>
+                """, source.indexUrl()));
+        var crase = URI.create("https://example.com/exercicios-crase");
+        when(fetcher.fetch(crase, source)).thenReturn(Jsoup.parse("""
+                <article><h2>Questão 1</h2><p>Indique quando devemos utilizar a crase nesta frase.</p></article>
+                """));
+        var exact = service.search(new SearchRequest("Matemática", "crase"));
+        assertThat(exact.items()).hasSize(1);
+        assertThat(exact.warnings()).isEmpty();
+        verify(fetcher, never()).fetch(URI.create("https://example.com/exercicios-frase"), source);
+        var approximate = service.search(new SearchRequest("Matemática", "craze"));
+        assertThat(approximate.items()).hasSize(1);
+        assertThat(approximate.warnings()).anyMatch(warning -> warning.startsWith("Busca aproximada"));
+    }
+
+    @Test
+    void correctsUnambiguousSubjectTypoAndWarns() throws Exception {
+        when(catalog.all()).thenReturn(List.of(source));
+        when(fetcher.fetch(URI.create(source.indexUrl()), source)).thenReturn(Jsoup.parse("<p>No links</p>"));
+        var response = service.search(new SearchRequest("matemtica", "frações"));
+        assertThat(response.pagesVisited()).isEqualTo(1);
+        assertThat(response.warnings()).anyMatch(warning -> warning.contains("Matéria interpretada como Matemática"));
+    }
+
+    @Test
+    void capsPageRequestsAndResultCount() throws Exception {
+        when(catalog.all()).thenReturn(List.of(source));
+        String links = java.util.stream.IntStream.range(0, 10)
+                .mapToObj(i -> "<a href='/exercicios-fracoes-" + i + "'>Frações</a>")
+                .collect(java.util.stream.Collectors.joining());
+        when(fetcher.fetch(URI.create(source.indexUrl()), source)).thenReturn(Jsoup.parse(links, source.indexUrl()));
+        for (int page = 0; page < 3; page++) {
+            StringBuilder html = new StringBuilder("<article>");
+            for (int question = 1; question <= 16; question++) {
+                html.append("<h2>Questão ").append(question).append("</h2><p>Calcule a fração do valor de teste ")
+                        .append(page).append(" / ").append(question).append(".</p>");
+            }
+            when(fetcher.fetch(URI.create("https://example.com/exercicios-fracoes-" + page), source))
+                    .thenReturn(Jsoup.parse(html.append("</article>").toString()));
+        }
+        var response = service.search(new SearchRequest("Matemática", "frações"));
+        assertThat(response.items()).hasSize(20);
+        assertThat(response.items().stream().map(SearchResult.Exercise::id).distinct()).hasSize(20);
+        verify(fetcher, times(4)).fetch(any(), eq(source));
+    }
+
+    @Test
+    void recoversAfterSourceFailure() throws Exception {
+        when(catalog.all()).thenReturn(List.of(source));
+        when(fetcher.fetch(URI.create(source.indexUrl()), source))
+                .thenThrow(new IOException("Timeout"))
+                .thenReturn(Jsoup.parse("<p>No links</p>"));
+        var failed = service.search(new SearchRequest("Matemática", "frações"));
+        assertThat(failed.items()).isEmpty();
+        assertThat(failed.warnings()).anyMatch(warning -> warning.contains("Não foi possível coletar"));
+        assertThat(service.search(new SearchRequest("Matemática", "frações")).pagesVisited()).isEqualTo(1);
+    }
+
+    @Test
+    void rejectsConcurrentSearchAndReleasesCapacity() throws Exception {
+        when(catalog.all()).thenReturn(List.of(source));
+        var entered = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        when(fetcher.fetch(URI.create(source.indexUrl()), source)).thenAnswer(invocation -> {
+            entered.countDown();
+            if (!release.await(5, java.util.concurrent.TimeUnit.SECONDS)) throw new IOException("Test timed out");
+            return Jsoup.parse("<p>No links</p>");
+        });
+        try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var first = executor.submit(() -> service.search(new SearchRequest("Matemática", "frações")));
+            try {
+                assertThat(entered.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+                org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.search(new SearchRequest("Matemática", "frações")))
+                        .isInstanceOf(org.springframework.web.server.ResponseStatusException.class).hasMessageContaining("429");
+            } finally {
+                release.countDown();
+            }
+            first.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(service.search(new SearchRequest("Matemática", "frações")).pagesVisited()).isEqualTo(1);
+        }
+    }
+
+    @Test
     void unsupportedSubjectDoesNotAccessNetwork() {
         when(catalog.all()).thenReturn(List.of(source));
         assertThat(service.search(new SearchRequest("Química", "átomos")).warnings()).isNotEmpty();
