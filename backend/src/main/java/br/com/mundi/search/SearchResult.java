@@ -1,0 +1,10 @@
+package br.com.mundi.search;
+
+import java.time.Instant;
+import java.util.List;
+
+public record SearchResult(List<Exercise> items, List<String> warnings, int pagesVisited, Instant fetchedAt) {
+    public record Exercise(String id, String prompt, String sourceUrl, String sourceName,
+                           String sourceTitle, String extractorVersion, boolean requiresImage) {
+    }
+}

@@ -1,0 +1,88 @@
+package br.com.mundi.crawl;
+
+import br.com.mundi.source.Source;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import crawlercommons.robots.BaseRobotRules;
+import crawlercommons.robots.SimpleRobotRulesParser;
+import java.io.IOException;
+import java.net.URI;
+import java.time.Duration;
+import org.jsoup.Connection;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
+import org.springframework.stereotype.Component;
+
+@Component
+public class PageFetcher {
+    private static final String AGENT = "MundiBot/1.0 (educational exercise search)";
+    private final UrlPolicy policy;
+    private final Cache<String, BaseRobotRules> robots = Caffeine.newBuilder()
+            .maximumSize(50).expireAfterWrite(Duration.ofHours(1)).build();
+    private final Cache<String, Document> pages = Caffeine.newBuilder()
+            .maximumSize(50).expireAfterWrite(Duration.ofMinutes(10)).build();
+    private long nextRequestAt;
+
+    public PageFetcher(UrlPolicy policy) {
+        this.policy = policy;
+    }
+
+    // One outbound request at a time; shared by all searches, including robots.txt.
+    public synchronized Document fetch(URI uri, Source source) throws IOException {
+        policy.verify(uri, source.host());
+        var rules = rulesFor(source);
+        if (!rules.isAllowed(uri.toString())) {
+            throw new IOException("Coleta não permitida pelo robots.txt.");
+        }
+        var cached = pages.getIfPresent(uri.toString());
+        if (cached != null) {
+            return cached.clone();
+        }
+        long delay = Math.max(1000, rules.getCrawlDelay());
+        if (delay > 5000) {
+            throw new IOException("Fonte exige intervalo incompatível com busca interativa.");
+        }
+        var response = request(uri, source.host(), delay);
+        if (response.statusCode() != 200 || response.contentType() == null
+                || !response.contentType().toLowerCase().contains("text/html")) {
+            throw new IOException("Fonte indisponível ou conteúdo não HTML (HTTP " + response.statusCode() + ").");
+        }
+        var document = response.parse();
+        pages.put(uri.toString(), document);
+        return document.clone();
+    }
+
+    private BaseRobotRules rulesFor(Source source) throws IOException {
+        var cached = robots.getIfPresent(source.host());
+        if (cached != null) {
+            return cached;
+        }
+        URI uri = URI.create("https://" + source.host() + "/robots.txt");
+        var response = request(uri, source.host(), 1000);
+        // Conservatively fail closed on missing robots, redirects, blocks and network failures.
+        if (response.statusCode() != 200) {
+            throw new IOException("Não foi possível verificar o robots.txt da fonte.");
+        }
+        var rules = new SimpleRobotRulesParser().parseContent(uri.toString(), response.bodyAsBytes(),
+                response.contentType(), "MundiBot");
+        robots.put(source.host(), rules);
+        return rules;
+    }
+
+    private Connection.Response request(URI uri, String host, long delay) throws IOException {
+        policy.verify(uri, host);
+        try {
+            Thread.sleep(Math.max(0, nextRequestAt - System.currentTimeMillis()));
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Busca interrompida.", exception);
+        }
+        try {
+            return Jsoup.connect(uri.toString()).userAgent(AGENT).timeout(6000)
+                    .maxBodySize(1_000_000).followRedirects(false)
+                    .ignoreHttpErrors(true).ignoreContentType(true).execute();
+        } finally {
+            nextRequestAt = System.currentTimeMillis() + delay;
+        }
+    }
+}

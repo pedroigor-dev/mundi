@@ -1,0 +1,52 @@
+[
+  {
+    "name": "Toda Matéria",
+    "host": "www.todamateria.com.br",
+    "indexUrl": "https://www.todamateria.com.br/exercicios/exercicios-de-matematica/",
+    "subject": "Matemática",
+    "contentSelector": "#article",
+    "headingSelector": "h2, h3",
+    "removeSelector": "script, style, .answer-contents, .answer-labels, .answer-buttons, .ad-unit, nav, footer",
+    "version": "1"
+  },
+  {
+    "name": "Toda Matéria",
+    "host": "www.todamateria.com.br",
+    "indexUrl": "https://www.todamateria.com.br/exercicios/exercicios-de-portugues/",
+    "subject": "Português",
+    "contentSelector": "#article",
+    "headingSelector": "h2, h3",
+    "removeSelector": "script, style, .answer-contents, .answer-labels, .answer-buttons, .ad-unit, nav, footer",
+    "version": "1"
+  },
+  {
+    "name": "Toda Matéria",
+    "host": "www.todamateria.com.br",
+    "indexUrl": "https://www.todamateria.com.br/exercicios/exercicios-de-ciencias/",
+    "subject": "Ciências",
+    "contentSelector": "#article",
+    "headingSelector": "h2, h3",
+    "removeSelector": "script, style, .answer-contents, .answer-labels, .answer-buttons, .ad-unit, nav, footer",
+    "version": "1"
+  },
+  {
+    "name": "Toda Matéria",
+    "host": "www.todamateria.com.br",
+    "indexUrl": "https://www.todamateria.com.br/exercicios/exercicios-de-historia/",
+    "subject": "História",
+    "contentSelector": "#article",
+    "headingSelector": "h2, h3",
+    "removeSelector": "script, style, .answer-contents, .answer-labels, .answer-buttons, .ad-unit, nav, footer",
+    "version": "1"
+  },
+  {
+    "name": "Toda Matéria",
+    "host": "www.todamateria.com.br",
+    "indexUrl": "https://www.todamateria.com.br/exercicios/exercicios-de-geografia/",
+    "subject": "Geografia",
+    "contentSelector": "#article",
+    "headingSelector": "h2, h3",
+    "removeSelector": "script, style, .answer-contents, .answer-labels, .answer-buttons, .ad-unit, nav, footer",
+    "version": "1"
+  }
+]

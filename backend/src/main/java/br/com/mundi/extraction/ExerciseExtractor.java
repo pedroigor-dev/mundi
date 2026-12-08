@@ -1,0 +1,57 @@
+package br.com.mundi.extraction;
+
+import br.com.mundi.search.SearchResult.Exercise;
+import br.com.mundi.search.TextSearch;
+import br.com.mundi.source.Source;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
+import org.springframework.stereotype.Component;
+
+@Component
+public class ExerciseExtractor {
+    public List<Exercise> extract(Document document, Source source, String url) {
+        var root = document.selectFirst(source.contentSelector());
+        if (root == null) {
+            return List.of();
+        }
+        root = root.clone();
+        root.select(source.removeSelector()).remove();
+        List<Exercise> exercises = new ArrayList<>();
+        for (var heading : root.select(source.headingSelector())) {
+            if (!TextSearch.normalize(heading.text()).matches("^(questao|exercicio)\\s+\\d+.*")) {
+                continue;
+            }
+            List<String> paragraphs = new ArrayList<>();
+            boolean requiresImage = false;
+            for (Element sibling = heading.nextElementSibling(); sibling != null; sibling = sibling.nextElementSibling()) {
+                if (sibling.is("h1,h2,h3,h4,h5,h6")) {
+                    break;
+                }
+                var text = sibling.text();
+                var normalized = TextSearch.normalize(text);
+                if (normalized.startsWith("ver resposta") || normalized.startsWith("resposta")
+                        || normalized.startsWith("resolucao") || normalized.startsWith("gabarito")) {
+                    break;
+                }
+                requiresImage |= !sibling.select("img, svg, math").isEmpty();
+                if (!text.isBlank()) {
+                    paragraphs.add(text);
+                }
+            }
+            var prompt = String.join("\n", paragraphs);
+            if (prompt.length() < 20 || prompt.length() > 4000) {
+                continue;
+            }
+            var id = UUID.nameUUIDFromBytes((url + "#" + heading.text()).getBytes(StandardCharsets.UTF_8)).toString();
+            exercises.add(new Exercise(id, prompt, url, source.name(), document.title(), source.version(), requiresImage));
+            if (exercises.size() == 15) {
+                break;
+            }
+        }
+        return List.copyOf(exercises);
+    }
+}
