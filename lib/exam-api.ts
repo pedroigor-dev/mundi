@@ -3,11 +3,12 @@ export async function downloadExam(
   topic: string,
   exerciseIds: string[],
   signal: AbortSignal,
+  language: 'pt-BR' | 'en-US' = 'pt-BR',
 ): Promise<void> {
   const response = await fetch('/api/exams/pdf', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ subject, topic, exerciseIds }),
+    body: JSON.stringify({ subject, topic, exerciseIds, language }),
     signal,
   });
   if (!response.ok) {
@@ -22,7 +23,7 @@ export async function downloadExam(
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = 'mundi-caderno-de-questoes.pdf';
+  anchor.download = language === 'en-US' ? 'mundi-practice-booklet.pdf' : 'mundi-caderno-de-questoes.pdf';
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();

@@ -91,3 +91,14 @@ Requer Python 3.9+ e apenas a biblioteca padrão. Executa sequencialmente, sem t
 - Catálogo ampliado para 13 matérias e três editoras. Matérias fora do catálogo usam os índices amplos do Brasil Escola com aviso explícito.
 - Consultas HTTP reais: Ciências / sistema solar (20 questões, 6 páginas); História / Segunda Guerra Mundial (20, 5); Química / ligações químicas (20, 8); Física / leis de Newton (20, 6).
 - Limite de 20 questões e orçamento de 40 segundos entre requisições. Não há garantia de cobertura de qualquer assunto da internet.
+
+## Tradução e cobertura ampliada — verificação final em 08/12/2026
+
+- 123 testes Java e quatro testes Python passaram; build de produção Next.js passou.
+- Tradução real de 20 questões de sistema solar; 19 selecionadas e exportadas pelo navegador em inglês, totalizando 10 páginas. Conferidos número de questões, texto extraído e todas as páginas renderizadas.
+- Ida PT-BR → EN-US → PT-BR preservou o texto original e a remoção de uma questão. Busca direta em inglês também retornou 20 questões.
+- Questão de frações com figura: HTML da imagem idêntico antes/depois da tradução; PDF em inglês com imagem incorporada, duas páginas, inspecionado visualmente.
+- Casos de tradução cobertos: texto longo sem truncamento, lacunas preservadas sem repetição pelo modelo, alteração numérica rejeitada, saída HTML escapada, fórmulas/ilustrações preservadas, erro sem sobrescrever original, ID expirado e idioma incompatível com o PDF.
+- Consultas adicionais reais: Literatura / romantismo (20); Filosofia / ética (15); Sociologia / cultura (15); Inglês / simple present (4); Redação / dissertação (4); Astronomia / sistema solar (20, aviso de matéria fora do catálogo).
+- A integridade verificada não garante equivalência pedagógica da tradução. Vocabulário técnico e questões de idiomas precisam de revisão humana. Textos dentro das imagens permanecem no idioma original.
+- Smoke test via Next.js após reiniciar o Spring: busca em inglês, 20 traduções, PDF, rejeição de idioma divergente, expiração e entradas inválidas passaram (`python scripts/verify-translation-live.py`).

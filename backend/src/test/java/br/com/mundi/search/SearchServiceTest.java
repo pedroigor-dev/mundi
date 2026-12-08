@@ -14,6 +14,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
 class SearchServiceTest {
+    @Test
+    void unknownSubjectSearchesBroadIndexesWithAnExplicitNotice() throws Exception {
+        var broad = new Source("Brasil Escola", "example.com", "https://example.com/geografia", "Geografia",
+                "article", "h2", ".answer", "1", null, null, List.of());
+        when(catalog.all()).thenReturn(List.of(broad));
+        when(fetcher.fetch(URI.create(broad.indexUrl()), broad)).thenReturn(Jsoup.parse(
+                "<a href='/exercicios-sistema-solar'>Sistema solar</a>", broad.indexUrl()));
+        when(fetcher.fetch(URI.create("https://example.com/exercicios-sistema-solar"), broad)).thenReturn(Jsoup.parse(
+                "<article><h2>Questão 1</h2><p>Explique a diferença entre um planeta e uma estrela.</p></article>"));
+        var result = service.search(new SearchRequest("Astronomia", "sistema solar"));
+        assertThat(result.items()).hasSize(1);
+        assertThat(result.warnings()).anyMatch(warning -> warning.contains("Matéria fora do catálogo"));
+    }
+
     private final Source source = new Source("Fixture", "example.com", "https://example.com/index", "Matemática",
             "article", "h2", ".answer", "1", null, null, List.of());
     private final SourceCatalog catalog = mock(SourceCatalog.class);

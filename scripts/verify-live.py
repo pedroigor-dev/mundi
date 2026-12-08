@@ -68,6 +68,7 @@ def main():
         ('Matemática', 'porcentagem'), ('Matemática', 'geometria'),
         ('Português', 'crase'), ('Português', 'concordância verbal'), ('Português', 'verbos'),
         ('Ciências', 'células'), ('Ciências', 'cadeia alimentar'),
+        ('Ciências', 'sistema solar'), ('Química', 'ligações químicas'), ('Física', 'leis de Newton'),
         ('História', 'Revolução Francesa'), ('História', 'Segunda Guerra Mundial'),
         ('História', 'Primeira Guerra Mundial'), ('Geografia', 'clima'), ('Geografia', 'globalização'),
         ('matematica', 'fracoes'), ('  História  ', '  segunda   guerra mundial  '),
@@ -88,8 +89,7 @@ def main():
         check(f'bad JSON: {raw!r}', '/api/search', raw=raw, expected=400)
     check('oversized proxy body', '/api/search', raw=b' '*2049, expected=413)
     check('unsupported HTTP verb', '/api/search', method='PUT', expected=405)
-    for subject, topic in [('Química', 'átomos'), ('Ciências', 'sistema solar'),
-                            ('História', 'zzzzzzzzzzzzzz'), ('História', "' OR 1=1; DROP TABLE users; --"),
+    for subject, topic in [('História', 'zzzzzzzzzzzzzz'), ('História', "' OR 1=1; DROP TABLE users; --"),
                             ('História', '<script>alert(1)</script>')]:
         check(f'coverage/hostile text: {subject} / {topic}', '/api/search', dict(subject=subject, topic=topic))
     for label, selection, expected in [('expired', ['missing'], 410), ('empty', [], 400),

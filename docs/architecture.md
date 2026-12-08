@@ -6,11 +6,11 @@ O backend tem uma responsabilidade concreta: descobrir páginas relevantes em í
 
 ## Monólito modular
 
-Uma aplicação Spring com módulos por responsabilidade: `source`, `crawl`, `extraction`, `search` e `pdf`. Não há demanda de equipes independentes, volume medido ou necessidade de escalonar módulos separadamente que justifique microsserviços. Frontend e backend compartilham um repositório e são processos separados.
+Uma aplicação Spring com módulos por responsabilidade: `source`, `crawl`, `extraction`, `search`, `translation` e `pdf`. Não há demanda de equipes independentes, volume medido ou necessidade de escalonar módulos separadamente que justifique microsserviços. Frontend e backend compartilham um repositório e são processos separados.
 
 ## Busca por índices
 
-O catálogo define os índices e os domínios aceitos. A matéria escolhe as fontes; o assunto filtra links relevantes no índice. Atualmente há seis índices do Toda Matéria para cinco matérias; Ciências utiliza também o índice de Biologia. Não existe motor de busca global, travessia recursiva ilimitada nem uso de Google sem API. Páginas fora dos índices não serão descobertas.
+O catálogo define os índices e os domínios aceitos. A matéria escolhe as fontes; o assunto filtra links relevantes no índice. O catálogo cobre 13 matérias com Toda Matéria, Brasil Escola e Mundo Educação. Ciências consulta índices de Biologia e Geografia para incluir temas como sistema solar. Matérias desconhecidas usam índices do Brasil Escola, com aviso explícito. Não existe motor de busca global, travessia recursiva ilimitada nem uso de Google sem API. Páginas fora dos índices não serão descobertas.
 
 ## Extração configurável
 
@@ -20,7 +20,7 @@ Cada fonte define seletores CSS, limites de seção e versão do extrator. Ajust
 
 - Uma busca ativa por instância; excedentes recebem HTTP 429.
 - Coleta sequencial, intervalo mínimo de um segundo e respeito ao Crawl-delay até cinco segundos. Valores maiores interrompem aquela fonte.
-- Timeout de seis segundos por acesso, corpo limitado a 1 MB, até duas fontes por matéria e três páginas de exercícios por índice.
+- Timeout de seis segundos por acesso, corpo limitado a 1 MB, até três páginas de exercícios por índice e um orçamento de 40 segundos verificado entre requisições. A busca termina ao acumular 20 questões. O último acesso pode consumir até seu timeout após o orçamento.
 - robots.txt precisa ser consultado com sucesso. Falhas e redirecionamentos interrompem a coleta. Não há contorno de bloqueios ou autenticação.
 - HTTPS, host exato, sem credenciais na URL, portas alternativas ou redirecionamentos. Endereços privados conhecidos são recusados por DNS.
 - Cache em memória limitado a 50 páginas por dez minutos e 50 regras robots por uma hora. Não persiste ao reiniciar.
@@ -57,3 +57,12 @@ O layout evita dividir questões quando cabem em uma página, mas permite quebra
 ## Correspondência de termos
 
 A busca compara palavras normalizadas, plural simples e as variantes de primeiro/segundo grau. Evita correspondência por prefixo arbitrário. Se não houver títulos exatos no índice, admite distância de edição limitada, incluindo troca de letras vizinhas; números e palavras curtas não recebem aproximação. A interface exibe aviso. Matérias com erro de escrita só são interpretadas quando existe uma única correspondência entre as matérias cadastradas. Isso não representa busca semântica.
+
+
+## Tradução local
+
+O módulo `translation` usa um worker Python separado porque os modelos Argos/CTranslate2 têm uma implementação de referência nessa stack. Esse processo é um recurso de inferência, não uma divisão do domínio em microsserviços. A fronteira HTTP permite substituir o motor; por padrão está restrita a loopback.
+
+O servidor resolve IDs registrados, traduz nós de texto e mantém o HTML e as mídias. O original nunca é sobrescrito. Traduções recebem IDs determinísticos separados, `language` e `originalId`; a exportação valida se o idioma das questões corresponde ao caderno. A interface mantém a seleção original para restaurar PT-BR sem retradução. Textos da interface usam um dicionário revisável, não o modelo.
+
+A qualidade não é garantida pelo teste de integridade: conferir números, estrutura e recursos não prova equivalência semântica. O PDF e a interface indicam revisão dos termos técnicos. Limites, instalação e atribuição dos modelos estão em [translation.md](translation.md).

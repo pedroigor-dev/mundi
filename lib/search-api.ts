@@ -8,6 +8,8 @@ export type Exercise = {
   requiresImage: boolean;
   contentHtml: string;
   mediaIssues: string[];
+  language: 'pt-BR' | 'en-US';
+  originalId: string;
 };
 
 export type SearchResponse = {

@@ -8,6 +8,8 @@ import LiquidButton from './LiquidButton';
 import Logo from './Logo';
 import { searchExercises, SearchResponse } from '../lib/search-api';
 import { downloadExam } from '../lib/exam-api';
+import { Language, messages, subjectLabel } from '../lib/i18n';
+import { translateExercises, translateQuery } from '../lib/translation-api';
 
 type Result = SearchResponse & { subject: string; term: string; initialCount: number };
 type Phase = 'idle' | 'searching' | 'leaving';
@@ -29,6 +31,63 @@ export default function Home() {
   const activeRequest = useRef<AbortController | null>(null);
   const activeExport = useRef<AbortController | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [language, setLanguage] = useState<Language>('pt-BR');
+  const [translating, setTranslating] = useState(false);
+  const originalResult = useRef<Result | null>(null);
+  const activeTranslation = useRef<AbortController | null>(null);
+  const t = messages[language];
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem('mundi-language') === 'en-US') setLanguage('en-US');
+    } catch { /* Storage may be disabled by the browser. */ }
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
+  function saveLanguage(next: Language) {
+    setLanguage(next);
+    try { localStorage.setItem('mundi-language', next); } catch { /* Optional preference. */ }
+  }
+
+  async function inEnglish(original: Result, signal: AbortSignal): Promise<Result> {
+    const translated = await translateExercises(original.items.map(item => item.id),
+      [original.subject, original.term, ...original.warnings], signal);
+    return { ...original, items: translated.items, subject: translated.labels[0],
+      term: translated.labels[1], warnings: translated.labels.slice(2) };
+  }
+
+  async function changeLanguage(next: Language) {
+    if (phase !== 'idle' || exporting || translating || next === language) return;
+    setError('');
+    if (!result || !originalResult.current) { saveLanguage(next); return; }
+    if (next === 'pt-BR') {
+      setResult(originalResult.current);
+      saveLanguage(next);
+      return;
+    }
+    const controller = new AbortController();
+    activeTranslation.current = controller;
+    setTranslating(true);
+    try {
+      const translated = await inEnglish(originalResult.current, controller.signal);
+      if (controller.signal.aborted) return;
+      setResult(translated);
+      saveLanguage(next);
+    } catch {
+      if (!controller.signal.aborted) setError(t.translateError);
+    } finally {
+      if (!controller.signal.aborted) setTranslating(false);
+    }
+  }
+
+  function removeExercise(id: string, originalId: string) {
+    setResult(current => current && { ...current, items: current.items.filter(entry => entry.id !== id) });
+    if (originalResult.current) originalResult.current = { ...originalResult.current,
+      items: originalResult.current.items.filter(entry => entry.id !== originalId) };
+  }
 
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -51,6 +110,7 @@ export default function Home() {
       controller.abort();
       activeRequest.current?.abort();
       activeExport.current?.abort();
+      activeTranslation.current?.abort();
       timers.current.forEach(id => window.clearTimeout(id));
     };
   }, []);
@@ -61,7 +121,7 @@ export default function Home() {
   async function run(subjectValue: string, termValue: string) {
     if (phase !== 'idle') return;
     if (!subjectValue.trim() || !termValue.trim()) {
-      setError('Preencha a matéria e o assunto.');
+      setError(t.required);
       signal('deny');
       return;
     }
@@ -73,14 +133,26 @@ export default function Home() {
     const controller = new AbortController();
     activeRequest.current = controller;
     try {
-      const response = await searchExercises(subjectValue.trim(), termValue.trim(), controller.signal);
+      const query = language === 'en-US'
+        ? await translateQuery(subjectValue.trim(), termValue.trim(), controller.signal)
+        : { subject: subjectValue.trim(), topic: termValue.trim() };
+      const response = await searchExercises(query.subject, query.topic, controller.signal);
       if (controller.signal.aborted) return;
-      const next = { ...response, subject: subjectValue.trim(), term: termValue.trim(), initialCount: response.items.length };
+      const original = { ...response, subject: query.subject, term: query.topic, initialCount: response.items.length };
+      originalResult.current = original;
+      let next = original;
+      if (language === 'en-US') {
+        setTranslating(true);
+        next = await inEnglish(original, controller.signal);
+      }
+      if (controller.signal.aborted) return;
+      setTranslating(false);
       setPhase('leaving');
       later(() => { setResult(next); setPhase('idle'); setEdge(false); }, 450);
     } catch (cause) {
       if (controller.signal.aborted) return;
-      setError(cause instanceof Error ? cause.message : 'Não foi possível concluir a busca.');
+      setTranslating(false);
+      setError(language === 'pt-BR' && cause instanceof Error ? cause.message : t.searchError);
       setPhase('idle');
       setEdge(false);
       setScene(Boolean(result));
@@ -95,6 +167,9 @@ export default function Home() {
   function reset() {
     activeRequest.current?.abort();
     activeExport.current?.abort();
+    activeTranslation.current?.abort();
+    setTranslating(false);
+    originalResult.current = null;
     setExporting(false);
     timers.current.forEach(id => window.clearTimeout(id));
     timers.current = [];
@@ -113,10 +188,10 @@ export default function Home() {
     setExporting(true);
     setError('');
     try {
-      await downloadExam(result.subject, result.term, result.items.map(item => item.id), controller.signal);
+      await downloadExam(result.subject, result.term, result.items.map(item => item.id), controller.signal, language);
     } catch (cause) {
       if (!controller.signal.aborted) {
-        setError(cause instanceof Error ? cause.message : 'Não foi possível gerar o PDF.');
+        setError(language === 'pt-BR' && cause instanceof Error ? cause.message : t.pdfError);
       }
     } finally {
       if (!controller.signal.aborted) setExporting(false);
@@ -124,7 +199,7 @@ export default function Home() {
   }
 
   const found = Boolean(result && result.items.length > 0);
-  const busy = phase !== 'idle';
+  const busy = phase !== 'idle' || translating;
 
   return <>
     <div className="screen stage">
@@ -132,29 +207,35 @@ export default function Home() {
       <OrbScene mode={result ? 'results' : 'idle'} see={scene} {...signals} />
       <div className={edge ? 'edge-glow on' : 'edge-glow'} aria-hidden="true"><span className="wave" /><span className="wave-core" /></div>
       <header className="top">
-        <button type="button" className="brand" onClick={reset} aria-label="Mundi, voltar ao início"><Logo size={26} /><span>mundi<i>.</i></span></button>
-        <a className="credit" href="https://www.instagram.com/devpedro.js/" target="_blank" rel="noreferrer">Design &amp; Dev · @devpedro</a>
+        <button type="button" className="brand" onClick={reset} aria-label={t.home}><Logo size={26} /><span>mundi<i>.</i></span></button>
+        <div className="header-tools">
+          <div className="language-switch" role="group" aria-label="Language / Idioma">
+            {(['pt-BR', 'en-US'] as const).map(locale => <button key={locale} type="button"
+              aria-pressed={language === locale} disabled={busy || exporting}
+              onClick={() => changeLanguage(locale)}>{locale.toUpperCase()}</button>)}
+          </div>
+        <a className="credit" href="https://www.instagram.com/devpedro.js/" target="_blank" rel="noreferrer">Design &amp; Dev · @devpedro</a></div>
       </header>
 
       <main className="center">
         {!result && <section className={phase === 'leaving' ? 'hero leaving' : 'hero'} key="form" aria-busy={busy}>
           <Logo size={64} animated />
-          <h1>Ferramenta para buscar exercícios de forma rápida e eficiente</h1>
+          <h1>{t.title}</h1>
           <form onSubmit={submit} noValidate className={busy ? 'prompt busy' : 'prompt'} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
             <div className="prompt-aura" aria-hidden="true">
               <GlyphAura boost={busy ? 1 : focused ? 0.5 : 0} />
             </div>
-            <label className="prompt-label" htmlFor="materia">Matéria:</label>
+            <label className="prompt-label" htmlFor="materia">{t.subject}</label>
             <div className="dark-input">
-              <input id="materia" list="materias" maxLength={80} autoComplete="off" placeholder="Ex.: Matemática" value={subjectInput} disabled={busy} onChange={event => { setSubjectInput(event.target.value); setError(''); signal('pulse'); }} aria-invalid={Boolean(error && !subjectInput.trim())} />
+              <input id="materia" list="materias" maxLength={80} autoComplete="off" placeholder={t.subjectExample} value={subjectInput} disabled={busy} onChange={event => { setSubjectInput(event.target.value); setError(''); signal('pulse'); }} aria-invalid={Boolean(error && !subjectInput.trim())} />
             </div>
-            <datalist id="materias">{subjects.map(subject => <option key={subject} value={subject} />)}</datalist>
-            <label className="prompt-label" htmlFor="assunto">Exercícios sobre:</label>
+            <datalist id="materias">{subjects.map(subject => <option key={subject} value={subjectLabel(subject, language)} />)}</datalist>
+            <label className="prompt-label" htmlFor="assunto">{t.topic}</label>
             <div className="dark-input">
-              <input id="assunto" maxLength={120} autoComplete="off" placeholder="Ex.: frações" value={term} disabled={busy} onChange={event => { setTerm(event.target.value); setError(''); signal('pulse'); }} aria-invalid={Boolean(error && !term.trim())} />
+              <input id="assunto" maxLength={120} autoComplete="off" placeholder={t.topicExample} value={term} disabled={busy} onChange={event => { setTerm(event.target.value); setError(''); signal('pulse'); }} aria-invalid={Boolean(error && !term.trim())} />
             </div>
             <p className="error" role="alert">{error}</p>
-            <LiquidButton type="submit" busy={busy} disabled={busy}>{busy ? 'Buscando…' : 'Gerar exercícios'}</LiquidButton>
+            <LiquidButton type="submit" busy={busy} disabled={busy}>{translating ? t.translating : busy ? t.searching : t.search}</LiquidButton>
           </form>
         </section>}
 
@@ -164,17 +245,19 @@ export default function Home() {
               <small>{result.subject}</small>
               <h2>{result.term}</h2>
             </div>
-            <span className="count">{result.items.length} {result.items.length === 1 ? 'exercício' : 'exercícios'}</span>
+            <span className="count">{result.items.length} {result.items.length === 1 ? t.exercise : t.exercises}</span>
           </div>
 
           {!found && <div className="empty">
             <p>{result.initialCount > 0
-              ? 'Você removeu todos os exercícios desta lista. Faça uma nova busca para selecionar outras questões.'
-              : 'Nenhum exercício encontrado nos índices consultados. A busca ainda não cobre toda a internet. Confira os avisos abaixo ou tente outro assunto.'}</p>
-            <div className="chips">{subjects.map(subject => <button type="button" disabled={busy} key={subject} onClick={() => { setSubjectInput(subject); reset(); }}>{subject}</button>)}</div>
+              ? t.removedAll
+              : t.empty}</p>
+            <div className="chips">{subjects.map(subject => <button type="button" disabled={busy} key={subject} onClick={() => { setSubjectInput(subjectLabel(subject, language)); reset(); }}>{subjectLabel(subject, language)}</button>)}</div>
           </div>}
-          <p className="crawl-status">{result.pagesVisited} {result.pagesVisited === 1 ? 'página consultada' : 'páginas consultadas'} · Confira os enunciados antes de usar em aula.</p>
-          {result.warnings.length > 0 && <details className="crawl-warnings" open><summary>Avisos da busca ({result.warnings.length})</summary><ul>{result.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul></details>}
+          <p className="crawl-status">{result.pagesVisited} {result.pagesVisited === 1 ? t.page : t.pages} · {t.review}</p>
+          {language === 'en-US' && <p className="translation-note">{t.translationNote}</p>}
+          {translating && <p className="crawl-status" role="status">{t.translating}</p>}
+          {result.warnings.length > 0 && <details className="crawl-warnings" open><summary>{t.warnings} ({result.warnings.length})</summary><ul>{result.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul></details>}
 
           {found && <ol ref={listRef} className={scrolls ? 'list scroll' : 'list'}>{result.items.map((item, index) => <li key={item.id} style={{ animationDelay: `${index * 60}ms` }}>
             <span className="num">{String(index + 1).padStart(2, '0')}</span>
@@ -182,17 +265,17 @@ export default function Home() {
               {item.contentHtml
                 ? <div className="rich-question" dangerouslySetInnerHTML={{ __html: item.contentHtml }} />
                 : <p>{item.prompt}</p>}
-              <a className="source-link" href={item.sourceUrl} target="_blank" rel="noreferrer">Fonte: {item.sourceName} ↗</a>
-              {item.mediaIssues?.map(issue => <small className="image-notice" key={issue}>{issue}</small>)}
+              <a className="source-link" href={item.sourceUrl} target="_blank" rel="noreferrer">{t.source} {item.sourceName} ↗</a>
+              {item.mediaIssues?.map(issue => <small className="image-notice" key={issue}>{language === 'en-US' ? 'An image could not be preserved. Check the original source.' : issue}</small>)}
             </div>
-            <button type="button" className="remove" disabled={exporting} aria-label={`Remover exercício ${index + 1}`} onClick={() => setResult(current => current && { ...current, items: current.items.filter(entry => entry.id !== item.id) })}>×</button>
+            <button type="button" className="remove" disabled={exporting || translating} aria-label={`${t.remove} ${index + 1}`} onClick={() => removeExercise(item.id, item.originalId)}>×</button>
           </li>)}</ol>}
 
           {error && <p className="error export-error" role="alert">{error}</p>}
-          {exporting && <p className="crawl-status" role="status">Preparando o caderno e incorporando imagens e fórmulas…</p>}
+          {exporting && <p className="crawl-status" role="status">{t.preparing}</p>}
           <div className="actions">
-            <button type="button" className="ghost" disabled={exporting} onClick={reset}>Nova busca</button>
-            {found && <LiquidButton type="button" icon="print" busy={exporting} disabled={exporting} onClick={exportPdf}>{exporting ? 'Preparando PDF…' : 'Baixar caderno PDF'}</LiquidButton>}
+            <button type="button" className="ghost" disabled={exporting || translating} onClick={reset}>{t.newSearch}</button>
+            {found && <LiquidButton type="button" icon="print" busy={exporting} disabled={exporting || translating} onClick={exportPdf}>{exporting ? t.preparingPdf : t.pdf}</LiquidButton>}
           </div>
         </section>}
       </main>

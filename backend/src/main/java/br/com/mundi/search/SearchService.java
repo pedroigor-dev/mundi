@@ -80,7 +80,11 @@ public class SearchService {
         var visitedIndexes = new LinkedHashSet<String>();
         var visitedPages = new LinkedHashSet<URI>();
         for (var source : sources) {
-            if (exercises.size() >= 20 || System.nanoTime() >= deadline) break;
+            if (exercises.size() >= 20) break;
+            if (System.nanoTime() >= deadline) {
+                warnings.add("A busca atingiu o tempo disponível. Algumas fontes não foram consultadas; os resultados podem estar incompletos.");
+                break;
+            }
             if (!visitedIndexes.add(source.indexUrl())) continue;
             try {
                 var index = fetcher.fetch(URI.create(source.indexUrl()), source);

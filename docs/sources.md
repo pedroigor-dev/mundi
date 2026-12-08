@@ -26,3 +26,8 @@ Edite `backend/src/main/resources/sources.json` e reinicie o backend. Para mante
 O parser inicial exige títulos de questão numerados. Sites com outra organização precisam de um novo adaptador de extração. Leitura de PDFs e páginas com renderização obrigatória por JavaScript não são suportadas nesta etapa. Imagens são preservadas no HTML e incorporadas durante a exportação PDF; o CDN também precisa permitir coleta no robots.txt.
 
 Ao adicionar uma fonte, teste figuras, imagens de fórmula, MathML/SVG e alternativas. Confira `mediaIssues` e gere um PDF para inspeção visual. Não amplie a lista de tags, atributos ou hosts apenas para contornar um erro: cada recurso novo precisa de tratamento e teste. A versão atual do Toda Matéria é `3`, incluindo preservação de mídia e estrutura.
+
+
+## Adaptadores adicionais
+
+Brasil Escola usa `.questao-header` e alternativas em `.questao-opcao-btn`: apenas esses botões viram blocos de texto antes da remoção dos controles. Gabarito, feedback e ações são excluídos. Mundo Educação usa `.question .title-exerc` e encerra a extração em `.exerc-questoes`. Ambos usam versão `1` e têm fixtures próprias; nenhuma execução de JavaScript remoto é necessária.

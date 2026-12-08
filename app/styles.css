@@ -152,3 +152,11 @@ input::-webkit-calendar-picker-indicator { display: none !important; }
   .actions button { width: 100%; justify-content: center; }
   .prompt-aura { inset: -50px -30px; }
 }
+
+.header-tools { display: flex; align-items: center; gap: 18px; }
+.language-switch { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.9); }
+.language-switch button { padding: 8px 10px; border: 0; border-radius: 999px; background: transparent; color: #555; font-size: .72rem; font-weight: 600; }
+.language-switch button[aria-pressed="true"] { background: #17191c; color: #fff; }
+.language-switch button:disabled { cursor: wait; opacity: .6; }
+.translation-note { padding: 9px 12px; border-left: 2px solid #a78548; color: #655333; background: #faf7f0; font-size: .76rem; line-height: 1.5; }
+@media (max-width: 620px) { .header-tools { gap: 8px; } .header-tools .credit { display: none; } }
