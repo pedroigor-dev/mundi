@@ -24,6 +24,28 @@ class ExerciseMarkupTest {
     }
 
     @Test
+    void emptyLazySourceFallsBackToOriginalImage() {
+        var fragment = Jsoup.parseBodyFragment("<img data-src='' src='/valid.png'>").body();
+        var result = ExerciseMarkup.clean(fragment, source, "https://example.com/question");
+        assertThat(result.html()).contains("https://example.com/valid.png");
+        assertThat(result.issues()).isEmpty();
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+            "", "javascript:alert(1)", "file:///secret", "http://example.com/a.png",
+            "https://example.com.evil.org/a.png", "https://user@example.com/a.png",
+            "https://example.com:8443/a.png", "data:image/svg+xml;base64,aaaa", "https://[broken"
+    })
+    void refusesUnsafeOrMissingImageAddresses(String src) {
+        var fragment = Jsoup.parseBodyFragment("<p>Text</p>").body();
+        fragment.appendElement("img").attr("src", src);
+        var result = ExerciseMarkup.clean(fragment, source, "https://example.com/question");
+        assertThat(result.html()).doesNotContain("<img");
+        assertThat(result.issues()).hasSize(1);
+    }
+
+    @Test
     void stripsActiveContentStylesAndUnauthorizedImages() {
         var fragment = Jsoup.parseBodyFragment("""
                 <script>alert(1)</script><p style="background:url(file:///etc/passwd)" onclick="alert(1)">Text</p>

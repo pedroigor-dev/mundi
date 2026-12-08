@@ -65,7 +65,6 @@ public class ExamAssets {
                 images.put(uri, raster);
             }
             image.attr("src", raster.dataUri());
-            boolean formula = image.hasClass("formula");
             double scale = Math.min(1, Math.min(540.0 / raster.width(), 180.0 / raster.height()));
             image.attr("width", String.valueOf(Math.max(1, Math.round(raster.width() * scale))));
             image.attr("height", String.valueOf(Math.max(1, Math.round(raster.height() * scale))));

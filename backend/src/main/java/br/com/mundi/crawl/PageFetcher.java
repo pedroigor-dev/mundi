@@ -45,7 +45,8 @@ public class PageFetcher {
         }
         var response = request(uri, source.host(), delay);
         if (response.statusCode() != 200 || response.contentType() == null
-                || !response.contentType().toLowerCase().contains("text/html")) {
+                || !response.contentType().toLowerCase(java.util.Locale.ROOT).startsWith("text/html")
+                || response.bodyAsBytes().length >= 1_000_000) {
             throw new IOException("Fonte indisponível ou conteúdo não HTML (HTTP " + response.statusCode() + ").");
         }
         var document = response.parse();
@@ -77,7 +78,9 @@ public class PageFetcher {
         URI uri = URI.create("https://" + host + "/robots.txt");
         var response = request(uri, host, 1000);
         // Conservatively fail closed on missing robots, redirects, blocks and network failures.
-        if (response.statusCode() != 200) {
+        if (response.statusCode() != 200 || response.contentType() == null
+                || !response.contentType().toLowerCase(java.util.Locale.ROOT).startsWith("text/plain")
+                || response.bodyAsBytes().length >= 1_000_000) {
             throw new IOException("Não foi possível verificar o robots.txt da fonte.");
         }
         var rules = parseRobots(uri.toString(), response.bodyAsBytes(), response.contentType());

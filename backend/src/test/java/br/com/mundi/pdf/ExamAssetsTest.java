@@ -1,0 +1,49 @@
+package br.com.mundi.pdf;
+
+import br.com.mundi.crawl.PageFetcher;
+import br.com.mundi.source.SourceCatalog;
+import java.io.IOException;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class ExamAssetsTest {
+    private final PageFetcher fetcher = mock(PageFetcher.class);
+    private final SourceCatalog catalog = mock(SourceCatalog.class);
+    private final ExamAssets assets = new ExamAssets(fetcher, catalog);
+
+    @ParameterizedTest
+    @ValueSource(strings = {"data:image/png;base64,%%%", "data:image/png;base64,", "data:image/png;base64,YWJjZA=="})
+    void refusesMalformedBase64AndNonImageContent(String src) {
+        var item = ExamPdfTest.exercise("sample", "<img src='" + src + "'>");
+        assertThatThrownBy(() -> assets.embed(item, Long.MAX_VALUE)).isInstanceOf(IOException.class);
+        verifyNoInteractions(fetcher);
+    }
+
+    @Test
+    void doesNotDownloadUnconfiguredMediaHosts() {
+        when(catalog.all()).thenReturn(List.of());
+        var item = ExamPdfTest.exercise("sample", "<img src='https://evil.org/a.png'>");
+        assertThatThrownBy(() -> assets.embed(item, Long.MAX_VALUE))
+                .isInstanceOf(IOException.class).hasMessageContaining("não autorizada");
+        verifyNoInteractions(fetcher);
+    }
+
+    @Test
+    void stopsWhenDeadlineOrImageCountLimitIsExceeded() {
+        var item = ExamPdfTest.exercise("sample", "<img src='https://example.com/a.png'>");
+        assertThatThrownBy(() -> assets.embed(item, 0)).isInstanceOf(IOException.class).hasMessageContaining("tempo");
+        var many = ExamPdfTest.exercise("sample", "<img src='https://example.com/a.png'>".repeat(81));
+        assertThatThrownBy(() -> assets.embed(many, Long.MAX_VALUE)).isInstanceOf(IOException.class).hasMessageContaining("demais");
+        verifyNoInteractions(fetcher);
+    }
+
+    @Test
+    void rejectsOversizedEncodedImageBeforeDecoding() {
+        assertThatThrownBy(() -> ExamAssets.normalize(new byte[1_000_001]))
+                .isInstanceOf(IOException.class).hasMessageContaining("tamanho");
+    }
+}

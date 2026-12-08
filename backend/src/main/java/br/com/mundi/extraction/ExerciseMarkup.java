@@ -27,8 +27,11 @@ public final class ExerciseMarkup {
         }
         for (var image : fragment.select("img")) {
             boolean formula = image.hasClass("Wirisformula") || "math".equals(image.attr("role"));
-            String src = image.hasAttr("data-src") ? image.attr("data-src") : image.attr("src");
+            String src = image.attr("data-src").isBlank() ? image.attr("src") : image.attr("data-src");
             try {
+                if (src.isBlank()) {
+                    throw new IllegalArgumentException("Imagem sem endereço");
+                }
                 if (src.startsWith("data:image/png;base64,") || src.startsWith("data:image/jpeg;base64,")) {
                     if (src.length() > 700_000) {
                         throw new IllegalArgumentException("Imagem muito grande");

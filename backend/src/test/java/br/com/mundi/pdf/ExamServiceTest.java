@@ -8,6 +8,24 @@ import static org.mockito.Mockito.*;
 
 class ExamServiceTest {
     @Test
+    void preservesSelectionOrderAndRecoversAfterRendererFailure() throws Exception {
+        var registry = new ExerciseRegistry();
+        var first = ExamPdfTest.exercise("first", "<p>First question</p>");
+        var second = ExamPdfTest.exercise("second", "<p>Second question</p>");
+        registry.remember(List.of(first, second));
+        var assets = mock(ExamAssets.class);
+        when(assets.embed(any(), anyLong())).thenReturn("<p>Question</p>");
+        var renderer = mock(ExamPdfRenderer.class);
+        when(renderer.render(any(), anyList())).thenThrow(new IOException("Renderer failed")).thenReturn(new byte[]{1});
+        var service = new ExamService(registry, assets, renderer);
+        var request = new ExamRequest("Matemática", "Frações", List.of("second", "first"));
+        assertThatThrownBy(() -> service.export(request)).hasMessageContaining("500");
+        org.assertj.core.api.Assertions.assertThat(service.export(request)).containsExactly((byte) 1);
+        verify(renderer, times(2)).render(eq(request), argThat(questions -> questions.get(0).exercise().id().equals("second")
+                && questions.get(1).exercise().id().equals("first")));
+    }
+
+    @Test
     void refusesIncompletePdfWhenImageFails() throws Exception {
         var registry = new ExerciseRegistry();
         var item = ExamPdfTest.exercise("item", "<img src='https://example.com/a.png'>");
