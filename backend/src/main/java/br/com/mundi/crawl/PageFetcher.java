@@ -31,7 +31,7 @@ public class PageFetcher {
     // One outbound request at a time; shared by all searches, including robots.txt.
     public synchronized Document fetch(URI uri, Source source) throws IOException {
         policy.verify(uri, source.host());
-        var rules = rulesFor(source);
+        var rules = rulesFor(source.host());
         if (!rules.isAllowed(uri.toString())) {
             throw new IOException("Coleta não permitida pelo robots.txt.");
         }
@@ -53,19 +53,35 @@ public class PageFetcher {
         return document.clone();
     }
 
-    private BaseRobotRules rulesFor(Source source) throws IOException {
-        var cached = robots.getIfPresent(source.host());
+    public synchronized byte[] fetchImage(URI uri, String host) throws IOException {
+        policy.verify(uri, host);
+        var rules = rulesFor(host);
+        long delay = Math.max(1000, rules.getCrawlDelay());
+        if (!rules.isAllowed(uri.toString()) || delay > 5000) {
+            throw new IOException("Coleta da imagem não permitida pela fonte.");
+        }
+        var response = request(uri, host, delay);
+        if (response.statusCode() != 200 || response.contentType() == null
+                || !response.contentType().toLowerCase().startsWith("image/")
+                || response.bodyAsBytes().length >= 1_000_000) {
+            throw new IOException("Não foi possível obter a imagem completa.");
+        }
+        return response.bodyAsBytes();
+    }
+
+    private BaseRobotRules rulesFor(String host) throws IOException {
+        var cached = robots.getIfPresent(host);
         if (cached != null) {
             return cached;
         }
-        URI uri = URI.create("https://" + source.host() + "/robots.txt");
-        var response = request(uri, source.host(), 1000);
+        URI uri = URI.create("https://" + host + "/robots.txt");
+        var response = request(uri, host, 1000);
         // Conservatively fail closed on missing robots, redirects, blocks and network failures.
         if (response.statusCode() != 200) {
             throw new IOException("Não foi possível verificar o robots.txt da fonte.");
         }
         var rules = parseRobots(uri.toString(), response.bodyAsBytes(), response.contentType());
-        robots.put(source.host(), rules);
+        robots.put(host, rules);
         return rules;
     }
 

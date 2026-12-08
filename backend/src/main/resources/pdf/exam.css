@@ -1,0 +1,44 @@
+@page {
+    size: A4;
+    margin: 20mm 18mm 19mm;
+    @top-left { content: element(pageHeader); }
+    @bottom-left { content: "MUNDI  /  CADERNO DE ESTUDO"; font-family: Mundi; font-size: 7pt; color: #66716b; }
+    @bottom-right { content: "PÁGINA " counter(page) " DE " counter(pages); font-family: Mundi; font-size: 7pt; color: #66716b; }
+}
+body { font-family: Mundi, sans-serif; font-size: 10pt; line-height: 1.45; color: #202925; }
+.running-header { position: running(pageHeader); font-size: 10pt; font-weight: bold; border-bottom: 0.5pt solid #c9d3cd; padding-bottom: 5pt; }
+.running-header span { font-size: 7pt; font-weight: normal; margin-left: 12pt; letter-spacing: 1pt; color: #66716b; }
+.masthead { background: #17372b; color: white; padding: 13pt 18pt; border-bottom: 3pt solid #bea16c; margin-bottom: 12pt; }
+.brand { font-size: 23pt; font-weight: bold; line-height: 1.1; letter-spacing: -1pt; }
+.brand span { color: #d5ba87; }
+.eyebrow { margin-top: 8pt; font-size: 7pt; letter-spacing: 1.5pt; color: #d6e3dc; }
+h1 { margin: 9pt 0 3pt; font-size: 19pt; line-height: 1.25; }
+.masthead p { margin: 0; font-size: 11pt; }
+.separator { color: #d5ba87; margin: 0 5pt; }
+.candidate { width: 100%; border-collapse: collapse; margin: 0 0 14pt; font-size: 8pt; }
+.candidate td { border: 0.6pt solid #c9d3cd; padding: 7pt; }
+.write-line { color: #6e7771; }
+.instructions { border-left: 3pt solid #bea16c; padding: 1pt 0 1pt 11pt; margin-bottom: 16pt; font-size: 8pt; color: #4c5850; }
+.instructions strong { font-size: 7pt; letter-spacing: 1pt; }
+.instructions p { margin: 4pt 0; }
+.question { margin-bottom: 16pt; page-break-inside: avoid; }
+h2 { font-size: 10pt; letter-spacing: 0.6pt; border-bottom: 1pt solid #17372b; padding-bottom: 5pt; margin: 0 0 10pt; page-break-after: avoid; color: #17372b; }
+h2 span { font-size: 8pt; font-weight: normal; letter-spacing: 0; margin-left: 10pt; color: #69766d; }
+.question-body p { margin: 0 0 8pt; orphans: 3; widows: 3; }
+.question-body div.option { margin: 5pt 0; padding: 4pt 8pt; background: #f2f5f3; }
+.question-body .option p { margin: 0; }
+.question-body img.illustration { display: block; margin: 10pt auto; max-width: 100%; }
+.question-body img.formula { display: inline-block; vertical-align: middle; }
+.question-body figure { margin: 10pt 0; }
+.question-body figcaption { font-size: 8pt; color: #606c64; }
+.question-body table { width: 100%; border-collapse: collapse; margin: 8pt 0; -fs-table-paginate: paginate; }
+.question-body td, .question-body th { border: 0.5pt solid #aab6ae; padding: 5pt; }
+.question-body svg { max-width: 100%; }
+.question-source { font-size: 7pt; color: #69766d; margin: 8pt 0; }
+.workspace { margin-top: 9pt; page-break-inside: avoid; }
+.workspace span { font-size: 6pt; color: #849087; letter-spacing: 0.7pt; }
+.workspace div { height: 15pt; border-bottom: 0.4pt solid #d5ddd7; }
+.references { page-break-before: always; font-size: 8pt; }
+.references > p { color: #5d6b62; margin-bottom: 16pt; }
+.references li { margin-bottom: 6pt; page-break-inside: avoid; }
+.references a { color: #326850; font-size: 7pt; word-wrap: break-word; }

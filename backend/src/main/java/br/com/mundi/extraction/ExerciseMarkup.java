@@ -18,6 +18,9 @@ public final class ExerciseMarkup {
 
     public static Content clean(Element fragment, Source source, String pageUrl) {
         List<String> issues = new ArrayList<>();
+        if (!fragment.select("svg image, svg use, svg foreignObject").isEmpty()) {
+            issues.add("Esta figura SVG usa recursos que ainda não podem ser incorporados ao PDF.");
+        }
         fragment.select("script,style,iframe,object,embed,form,button,input,link,meta").remove();
         for (var option : fragment.select("[data-mc-option]")) {
             option.attr("class", "option");

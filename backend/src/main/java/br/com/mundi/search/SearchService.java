@@ -5,6 +5,7 @@ import br.com.mundi.crawl.UrlPolicy;
 import br.com.mundi.extraction.ExerciseExtractor;
 import br.com.mundi.source.Source;
 import br.com.mundi.source.SourceCatalog;
+import br.com.mundi.pdf.ExerciseRegistry;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Instant;
@@ -26,13 +27,15 @@ public class SearchService {
     private final PageFetcher fetcher;
     private final ExerciseExtractor extractor;
     private final UrlPolicy policy;
+    private final ExerciseRegistry registry;
     private final Semaphore capacity = new Semaphore(1);
 
-    public SearchService(SourceCatalog catalog, PageFetcher fetcher, ExerciseExtractor extractor, UrlPolicy policy) {
+    public SearchService(SourceCatalog catalog, PageFetcher fetcher, ExerciseExtractor extractor, UrlPolicy policy, ExerciseRegistry registry) {
         this.catalog = catalog;
         this.fetcher = fetcher;
         this.extractor = extractor;
         this.policy = policy;
+        this.registry = registry;
     }
 
     public SearchResult search(SearchRequest request) {
@@ -81,7 +84,7 @@ public class SearchService {
                         var page = fetcher.fetch(uri, source);
                         visited++;
                         var extracted = extractor.extract(page, source, uri.toString());
-                        extracted.forEach(exercise -> exercises.putIfAbsent(TextSearch.normalize(exercise.prompt()), exercise));
+                        extracted.forEach(exercise -> exercises.putIfAbsent(exercise.contentHtml(), exercise));
                         if (extracted.isEmpty()) {
                             warnings.add("Não foi possível extrair questões de " + uri.getPath() + ".");
                         }
@@ -98,7 +101,9 @@ public class SearchService {
         }
         LOG.info("Search completed: sources={}, pages={}, exercises={}, warnings={}",
                 sources.size(), visited, exercises.size(), warnings.size());
-        return new SearchResult(exercises.values().stream().limit(20).toList(),
+        var items = exercises.values().stream().limit(20).toList();
+        registry.remember(items);
+        return new SearchResult(items,
                 warnings.stream().distinct().toList(), visited, Instant.now());
     }
 

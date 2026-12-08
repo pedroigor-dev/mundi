@@ -32,6 +32,6 @@ class ExerciseMarkupTest {
                 """).body();
         var result = ExerciseMarkup.clean(fragment, source, "https://example.com");
         assertThat(result.html()).doesNotContain("script", "onclick", "onerror", "style=", "file:", "127.0.0.1", "evil.org");
-        assertThat(result.issues()).hasSize(1);
+        assertThat(result.issues()).hasSize(2);
     }
 }

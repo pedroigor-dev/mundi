@@ -21,6 +21,16 @@ class SearchApiTest {
     }
 
     @Test
+    void rejectsExpiredAndEmptyPdfSelections() throws Exception {
+        mvc.perform(post("/api/v1/exams/pdf").contentType("application/json")
+                .content("{\"subject\":\"Matemática\",\"topic\":\"Frações\",\"exerciseIds\":[\"missing\"]}"))
+                .andExpect(status().isGone());
+        mvc.perform(post("/api/v1/exams/pdf").contentType("application/json")
+                .content("{\"subject\":\"Matemática\",\"topic\":\"Frações\",\"exerciseIds\":[]}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void returnsConfiguredSubjects() throws Exception {
         mvc.perform(get("/api/v1/subjects")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(5));
     }

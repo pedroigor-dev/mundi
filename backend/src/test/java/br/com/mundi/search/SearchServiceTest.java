@@ -18,7 +18,7 @@ class SearchServiceTest {
             "article", "h2", ".answer", "1", null, null, List.of());
     private final SourceCatalog catalog = mock(SourceCatalog.class);
     private final PageFetcher fetcher = mock(PageFetcher.class);
-    private final SearchService service = new SearchService(catalog, fetcher, new ExerciseExtractor(), new UrlPolicy());
+    private final SearchService service = new SearchService(catalog, fetcher, new ExerciseExtractor(), new UrlPolicy(), new br.com.mundi.pdf.ExerciseRegistry());
 
     @Test
     void followsRelevantLinksDeduplicatesAndPreservesPartialResults() throws Exception {
