@@ -201,6 +201,14 @@ export default function Home() {
   const found = Boolean(result && result.items.length > 0);
   const busy = phase !== 'idle' || translating;
 
+  const languageSwitch = <div className="card-toolbar">
+    <div className="language-switch" role="group" aria-label="Language / Idioma">
+            {(['pt-BR', 'en-US'] as const).map(locale => <button key={locale} type="button"
+              aria-pressed={language === locale} disabled={busy || exporting}
+              onClick={() => changeLanguage(locale)}>{locale.toUpperCase()}</button>)}
+          </div>
+  </div>;
+
   return <>
     <div className="screen stage">
       <Ribbons active={scene} light />
@@ -209,16 +217,12 @@ export default function Home() {
       <header className="top">
         <button type="button" className="brand" onClick={reset} aria-label={t.home}><Logo size={26} /><span>mundi<i>.</i></span></button>
         <div className="header-tools">
-          <div className="language-switch" role="group" aria-label="Language / Idioma">
-            {(['pt-BR', 'en-US'] as const).map(locale => <button key={locale} type="button"
-              aria-pressed={language === locale} disabled={busy || exporting}
-              onClick={() => changeLanguage(locale)}>{locale.toUpperCase()}</button>)}
-          </div>
         <a className="credit" href="https://www.instagram.com/devpedro.js/" target="_blank" rel="noreferrer">Design &amp; Dev · @devpedro</a></div>
       </header>
 
       <main className="center">
         {!result && <section className={phase === 'leaving' ? 'hero leaving' : 'hero'} key="form" aria-busy={busy}>
+          {languageSwitch}
           <Logo size={64} animated />
           <h1>{t.title}</h1>
           <form onSubmit={submit} noValidate className={busy ? 'prompt busy' : 'prompt'} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
@@ -240,6 +244,7 @@ export default function Home() {
         </section>}
 
         {result && <section className="results" key="results" aria-live="polite">
+          {languageSwitch}
           <div className="results-head">
             <div>
               <small>{result.subject}</small>

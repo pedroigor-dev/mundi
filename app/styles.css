@@ -160,3 +160,5 @@ input::-webkit-calendar-picker-indicator { display: none !important; }
 .language-switch button:disabled { cursor: wait; opacity: .6; }
 .translation-note { padding: 9px 12px; border-left: 2px solid #a78548; color: #655333; background: #faf7f0; font-size: .76rem; line-height: 1.5; }
 @media (max-width: 620px) { .header-tools { gap: 8px; } .header-tools .credit { display: none; } }
+
+.card-toolbar { display: flex; justify-content: flex-end; width: 100%; margin-bottom: 18px; }
