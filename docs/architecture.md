@@ -6,7 +6,7 @@ O backend tem uma responsabilidade concreta: descobrir páginas relevantes em í
 
 ## Monólito modular
 
-Uma aplicação Spring com módulos por responsabilidade: `source`, `crawl`, `extraction`, `search`. Não há demanda de equipes independentes, volume medido ou necessidade de escalonar módulos separadamente que justifique microsserviços. Frontend e backend compartilham um repositório e são processos separados.
+Uma aplicação Spring com módulos por responsabilidade: `source`, `crawl`, `extraction`, `search` e `pdf`. Não há demanda de equipes independentes, volume medido ou necessidade de escalonar módulos separadamente que justifique microsserviços. Frontend e backend compartilham um repositório e são processos separados.
 
 ## Busca por índices
 
@@ -34,10 +34,22 @@ O navegador envia matéria e assunto ao Next, que encaminha para o Spring usando
 
 ## Conteúdo e revisão
 
-A extração usa texto, não injeta HTML remoto no frontend. Gabaritos e anúncios conhecidos são removidos, mas mudanças de layout podem exigir manutenção. Imagens e fórmulas visuais são sinalizadas para consulta na fonte. A versão inicial não produz uma reprodução completa de questões com elementos visuais. O professor deve revisar a lista antes de imprimir.
+A extração produz texto e um fragmento HTML sanitizado por lista de permissões. O frontend renderiza esse fragmento; scripts, eventos, estilos arbitrários, iframes e recursos externos não autorizados são removidos. Imagens lazy-load usam o endereço original quando disponível. Gabaritos e anúncios conhecidos são removidos, mas mudanças de layout podem exigir manutenção. O professor deve revisar a lista antes de exportar.
 
 robots.txt orienta acesso automatizado, não concede licença sobre conteúdo. As fontes são preservadas na tela e impressão; direitos de uso e termos devem ser avaliados antes de distribuição comercial. A fonte inicial sinaliza `search=yes`, `ai-input=no` e `ai-train=no`.
 
 ## Testes e CI
 
 Os testes JUnit verificam regras de extração, separação de respostas, deduplicação, seleção de links, falhas parciais, robots.txt, bloqueio de destinos e validação HTTP. Usam fixtures autorais e mocks, sem depender da internet. O modelo de GitHub Actions em `docs/ci` executará testes e build quando ativado; a pipeline executa verificações, ela não substitui os testes. A busca real foi conferida separadamente, incluindo a interface e remoção de uma questão.
+
+## Exportação PDF
+
+`ExerciseRegistry` mantém os exercícios da busca em cache limitado (32 MB/30 minutos). O cliente escolhe IDs e ordem; não pode fornecer HTML ou URLs ao renderizador. A expiração retorna 410, inclusive após reinício.
+
+`ExamAssets` incorpora imagens de hosts explicitamente cadastrados, respeitando a política HTTP e robots.txt. Impõe limites de corpo (1 MB), pixels (12 milhões), PNG normalizado (4 MB) e quantidade (80 imagens por questão). O cache de imagens é limitado a 16 MB/30 minutos. A normalização usa as dimensões antes de decodificar e mantém proporções no papel. Falha de mídia identificada interrompe o PDF com 422, em vez de eliminar uma figura necessária.
+
+`ExamPdfRenderer` usa OpenHTMLToPDF/PDFBox com extensões MathML e SVG, fontes Bitstream Vera incorporadas e CSS paginado. O resolvedor de recursos do renderizador aceita somente imagens PNG já incorporadas: ele não acessa arquivos locais nem URLs remotas. SVGs com recursos externos não são exportados. A sanitização de MathML/SVG é compartilhada com a visualização.
+
+Há uma exportação ativa por instância (429 para excedentes), prazo de 80 segundos para a fase de imagens e timeout de 100 segundos no proxy Next. Cancelar o download no navegador não garante interrupção do trabalho já iniciado no backend. Renderização ainda ocorre no processo Java; publicação para usuários não confiáveis deve acrescentar isolamento do trabalhador, limites por usuário e controle de memória/CPU.
+
+O layout evita dividir questões quando cabem em uma página, mas permite quebra para questões maiores. O renderer não executa JavaScript ou TeX bruto. A preservação depende do HTML disponível e das regras do extrator, não equivale a uma captura visual universal da página.

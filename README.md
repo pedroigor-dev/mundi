@@ -4,7 +4,7 @@ Java 21 · Spring Boot · Next.js · TypeScript
 
 **Da busca à lista de exercícios, com a origem de cada questão.**
 
-O professor informa matéria e assunto. O Mundi percorre índices educacionais configurados, coleta páginas relacionadas e apresenta exercícios para revisão, remoção e impressão em A4. O visual usa Three.js com dithering e transições que acompanham a busca real.
+O professor informa matéria e assunto. O Mundi percorre índices educacionais configurados, coleta páginas relacionadas e apresenta exercícios para revisão, remoção e download de um caderno PDF em A4, com imagens e fórmulas incorporadas. O visual usa Three.js com dithering e transições que acompanham a busca real.
 
 Remake de um projeto pessoal de 2024, inspirado na ferramenta apresentada por [Clewerton Roque](https://www.linkedin.com/feed/update/urn:li:activity:6932708849091006464/).
 
@@ -12,7 +12,7 @@ Remake de um projeto pessoal de 2024, inspirado na ferramenta apresentada por [C
 
 | Interface | Backend | Qualidade |
 | --- | --- | --- |
-| Next.js · React · TypeScript · Three.js | Java 21 · Spring Boot 4.2 · jsoup · crawler-commons · Caffeine | JUnit · Mockito · MockMvc · GitHub Actions |
+| Next.js · React · TypeScript · Three.js | Java 21 · Spring Boot 4.2 · jsoup · crawler-commons · Caffeine · OpenHTMLToPDF | JUnit · Mockito · MockMvc · GitHub Actions |
 
 ## Fluxo
 
@@ -27,7 +27,10 @@ flowchart LR
     G --> H[Extração com regras versionadas]
     H --> I[Deduplicação e procedência]
     I --> B
-    B --> J[Revisar, remover e imprimir]
+    B --> J[Revisar e remover questões]
+    J --> K[Exportação por IDs no Spring]
+    K --> L[Incorporar imagens e fórmulas]
+    L --> M[Caderno PDF A4 com referências]
 ```
 
 ## Rodar no Windows
@@ -55,15 +58,16 @@ Em macOS/Linux, configure JAVA_HOME para Java 21 e rode `./mvnw spring-boot:run`
 
 - Fontes reais do Toda Matéria, com índices de Matemática, Português, Ciências, História e Geografia.
 - Descoberta de links por assunto; normalização de acentos e correspondência aproximada de termos.
-- Enunciados com URL, título da página, nome da fonte, versão do extrator e aviso de imagens/fórmulas.
+- Enunciados estruturados com alternativas, ilustrações, fórmulas, URL de origem e versão do extrator.
 - Remoção de gabaritos e controles conhecidos, deduplicação e limite de 20 resultados.
 - Estados de carregamento, erro, ausência de resultados e avisos de falhas parciais.
-- Remoção de exercícios e impressão com referências. O navegador oferece salvar como PDF.
+- Caderno PDF com cabeçalho, identificação do aluno, questões numeradas, espaço para resolução, páginas numeradas e referências.
+- Imagens e fórmulas incorporadas no arquivo: o PDF pode ser aberto sem conexão. A exportação informa erro quando uma mídia identificada não pode ser preservada.
 - Respeito a robots.txt, intervalo entre acessos, limites de páginas, timeout e cache limitado.
 
 **Escopo da busca:** esta versão percorre fontes cadastradas, não a web inteira. Não há geração por IA, scraping de resultados do Google ou treinamento de modelo. Regras por site são configuráveis em [sources.json](backend/src/main/resources/sources.json).
 
-Imagens e fórmulas visuais ainda precisam ser consultadas na página original. O professor deve revisar os enunciados antes de usar a lista. A busca não executa JavaScript remoto nem lê PDFs; alterações no HTML das fontes podem exigir ajustes. Não há contas, banco persistente ou histórico salvo.
+O professor deve revisar os enunciados antes de usar a lista. A busca não executa JavaScript remoto nem lê PDFs; alterações no HTML das fontes podem exigir ajustes. Não há contas, banco persistente ou histórico salvo.
 
 ## API
 
@@ -74,9 +78,33 @@ Content-Type: application/json
 {"subject":"Matemática","topic":"frações"}
 ```
 
-O retorno contém `items`, `warnings`, `pagesVisited` e `fetchedAt`. Cada item inclui `id`, `prompt`, `sourceUrl`, `sourceName`, `sourceTitle`, `extractorVersion` e `requiresImage`.
+O retorno contém `items`, `warnings`, `pagesVisited` e `fetchedAt`. Cada item inclui `id`, `prompt`, `sourceUrl`, `sourceName`, `sourceTitle`, `extractorVersion`, `requiresImage`, `contentHtml` sanitizado e `mediaIssues`.
 
 `GET /api/v1/subjects` lista matérias configuradas. Campos vazios ou fora dos limites retornam 400; uma busca concorrente retorna 429. Indisponibilidade de uma fonte aparece em `warnings` e pode produzir resultados parciais ou vazios.
+
+## Baixar o caderno PDF
+
+1. Faça uma busca e revise os exercícios na tela.
+2. Remova as questões que não deseja incluir.
+3. Clique em **Baixar caderno PDF**. O servidor incorpora os recursos e o navegador baixa o arquivo.
+
+O modelo usa papel A4, tipografia incorporada, verde escuro e detalhes dourados. Mantém a ordem do conteúdo e das alternativas, com ilustrações proporcionais e espaço para anotações. É um caderno de estudo, não uma prova oficial.
+
+```http
+POST /api/v1/exams/pdf
+Content-Type: application/json
+
+{"subject":"Matemática","topic":"frações","exerciseIds":["id-retornado-pela-busca"]}
+```
+
+A rota recebe apenas IDs de questões extraídas pelo servidor, nunca HTML ou URLs enviados pelo cliente. Retorna `application/pdf`. A interface usa o proxy `/api/exams/pdf` do Next.js.
+
+- **400:** lista inválida, vazia, repetida ou acima de 20 questões.
+- **410:** lista expirada; repita a busca. O registro é temporário, limitado a 32 MB e 30 minutos, e pode ser removido antes por pressão de cache ou reinício.
+- **422:** uma imagem/fórmula identificada não pôde ser incorporada; a mensagem indica a questão. Nenhum PDF parcial é entregue.
+- **429:** já existe uma exportação em andamento nesta instância.
+
+Preserva imagens raster compatíveis com o decodificador Java (incluindo PNG/JPEG), fórmulas como imagens, sobrescritos/subscritos, MathML e SVG sanitizado. Recursos externos em SVG não são aceitos. LaTeX bruto e fórmulas que dependem de JavaScript não são convertidos automaticamente. A preservação cobre o conteúdo reconhecido pelo extrator; revise a lista e compare com a fonte quando necessário.
 
 ## Verificação
 
@@ -85,7 +113,9 @@ npm run test:api
 npm run build
 ```
 
-Testes cobrem extração sem gabarito, questões com imagem, limites, deduplicação, links externos, falhas parciais, robots.txt, bloqueio de destinos privados e contrato HTTP. Fixtures são autorais e os testes não dependem de sites externos.
+Testes cobrem extração sem gabarito, questões com imagem, limites, deduplicação, links externos, falhas parciais, robots.txt, bloqueio de destinos privados e contrato HTTP. Também cobrem sanitização, MathML/SVG, imagem de fórmula inline efetivamente incorporada no PDF, dimensões A4, lista expirada e falha de mídia. Fixtures são autorais e os testes não dependem de sites externos.
+
+A exportação foi validada ponta a ponta pelo navegador: busca de frações, download de 20 questões, conferência dos 46 recursos de imagem distintos e inspeção das 14 páginas renderizadas. Os PDFs coletados e as imagens de revisão ficam em `output/` e `tmp/`, ignorados pelo Git.
 
 A configuração de GitHub Actions está pronta em [verify.yml.example](docs/ci/verify.yml.example). Para ativá-la, copie para `.github/workflows/verify.yml` usando uma credencial autorizada a modificar workflows. Ela executa testes Java e build frontend em cada push e pull request. A automação ainda não está ativa.
 
@@ -101,3 +131,5 @@ O backend é um monólito modular. As decisões e seus custos estão documentado
 - Design & Dev: [@devpedro](https://www.instagram.com/devpedro.js/).
 - Modelo da mão: `generic-hand`, [WebXR Input Profiles](https://github.com/immersive-web/webxr-input-profiles), licença MIT em [hand-LICENSE.md](public/models/hand-LICENSE.md).
 - Conteúdo coletado pertence às respectivas fontes. Referenciar a origem não substitui autorização de uso ou avaliação dos termos para distribuição comercial.
+
+- Fonte Bitstream Vera incorporada nos PDFs: licença em [bitstream-vera-license.txt](backend/src/main/resources/pdf/fonts/bitstream-vera-license.txt).
