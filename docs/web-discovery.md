@@ -36,7 +36,7 @@ Nenhuma assinatura ou conta é criada pelo projeto. SearXNG ainda não é um pro
    explicitamente numeradas com “Questão”/“Exercício” em títulos ou parágrafos.
 5. Sanitiza HTML, mantém imagens do mesmo domínio, fórmulas e blocos de código, e remove marcadores conhecidos de respostas.
 6. Registra questões extraídas para a tradução e o PDF. Artigos, diretórios, páginas em outros idiomas,
-   PDFs externos, bloqueios e estruturas não reconhecidas permanecem como **links de consulta**.
+   PDFs não reconhecidos, bloqueios e estruturas não reconhecidas permanecem como **links de consulta**.
 
 Os resumos da API nunca viram enunciados. Links não são contados como questões nem entram no PDF.
 A interface informa a origem e o estado de cada página. Títulos das páginas externas permanecem no idioma original.
@@ -66,3 +66,15 @@ redirecionamentos, erros 5xx e conteúdo inválido continuam interrompendo o ace
 busca fora do catálogo, separação de links/questões, sanitização e remoção de respostas.
 `npm run build` valida a interface e os contratos TypeScript.
 Testes unitários usam páginas controladas: não dependem da disponibilidade da web e não consomem cota.
+
+## Provas em PDF
+
+Links diretos terminados em `.pdf` passam pelo coletor de PDF, que verifica HTTPS, DNS,
+robots.txt, MIME, assinatura e tamanho. Quando uma página relacionada não produz questões
+HTML, a descoberta tenta um link de PDF nela, dentro do orçamento de coleta. Isso não executa
+JavaScript nem segue redirecionamentos. Links de gabaritos identificados são ignorados.
+
+A consulta explícita **Matemática / ENEM 2024** inclui o caderno azul do segundo dia do INEP
+como fonte configurada, começando pela questão 136. A referência é a edição 2024, não a
+edição mais recente. O texto extraído das questões serve para filtrar assuntos específicos;
+a aparência é preservada como imagem. Veja `pdf-import.md` para limites e importação direta.

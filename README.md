@@ -12,7 +12,7 @@ Remake de um projeto pessoal de 2024, inspirado na ferramenta apresentada por [C
 
 | Interface | Backend | Qualidade |
 | --- | --- | --- |
-| Next.js · React · TypeScript · Three.js | Java 21 · Spring Boot 4.2 · jsoup · crawler-commons · Caffeine · OpenHTMLToPDF | JUnit · Mockito · MockMvc · GitHub Actions |
+| Next.js · React · TypeScript · Three.js | Java 21 · Spring Boot 4.2 · jsoup · PDFBox · crawler-commons · Caffeine · OpenHTMLToPDF | JUnit · Mockito · MockMvc · GitHub Actions |
 
 ## Fluxo
 
@@ -27,6 +27,10 @@ flowchart LR
     E --> F[Índice: descoberta de links relevantes]
     F --> G[Coleta HTTP limitada e cache]
     G --> H[Extração com regras versionadas]
+    B --> P[Link público de prova em PDF]
+    P --> G
+    G --> Q[PDFBox: questões e recortes com imagens e fórmulas]
+    Q --> I
     H --> I[Deduplicação e procedência]
     I --> B
     B --> N[Idioma PT-BR / EN-US]
@@ -71,6 +75,7 @@ Em macOS/Linux, configure JAVA_HOME para Java 21 e rode `./mvnw spring-boot:run`
 - Descoberta por palavras do assunto; normalização de acentos, plural simples e erros de digitação limitados. Correspondências exatas têm prioridade; aproximações recebem aviso.
 - Enunciados estruturados com alternativas, ilustrações, fórmulas, URL de origem e versão do extrator.
 - Remoção de gabaritos e controles conhecidos, deduplicação e limite de 20 resultados.
+- Provas em PDF digital: questões objetivas em uma ou duas colunas, com recortes que preservam figuras e fórmulas. Importação por link HTTPS, filtro de assunto e questão inicial. Veja [uso e limites](docs/pdf-import.md).
 - Estados de carregamento, erro, ausência de resultados e avisos de falhas parciais.
 - Caderno PDF com cabeçalho, identificação do aluno, questões numeradas, espaço para resolução, páginas numeradas e referências.
 - Imagens e fórmulas incorporadas no arquivo: o PDF pode ser aberto sem conexão. A exportação informa erro quando uma mídia identificada não pode ser preservada.
@@ -78,7 +83,7 @@ Em macOS/Linux, configure JAVA_HOME para Java 21 e rode `./mvnw spring-boot:run`
 
 **Escopo da busca:** a descoberta não está limitada às fontes cadastradas, mas a cobertura do índice e os formatos extraíveis são limitados. Não há garantia de resultados para qualquer assunto. Não há geração de questões por IA. Veja [provedores, configuração, atribuição e limites](docs/web-discovery.md). Regras especializadas continuam em [sources.json](backend/src/main/resources/sources.json).
 
-O professor deve revisar os enunciados antes de usar a lista. A busca não executa JavaScript remoto nem lê PDFs; alterações no HTML das fontes podem exigir ajustes. Não há contas, banco persistente ou histórico salvo.
+O professor deve revisar os enunciados antes de usar a lista. A busca não executa JavaScript remoto. PDFs digitais de provas podem ser importados por link e pela descoberta web; alterações no HTML das fontes podem exigir ajustes. Não há contas, banco persistente ou histórico salvo.
 
 ## API
 
@@ -131,7 +136,7 @@ A exportação foi validada ponta a ponta pelo navegador: busca de frações, do
 
 A configuração de GitHub Actions está pronta em [verify.yml.example](docs/ci/verify.yml.example). Para ativá-la, copie para `.github/workflows/verify.yml` usando uma credencial autorizada a modificar workflows. Ela executa testes Java e build frontend em cada push e pull request. A automação ainda não está ativa.
 
-Consulte a [matriz de testes e os resultados da auditoria](docs/testing.md): 153 testes Java na versão atual; quatro testes Python de tradução e 55 cenários HTTP da auditoria anterior, mais buscas ampliadas e verificações de tradução descritas na matriz. O teste real opcional pode ser repetido com `python scripts/verify-live.py`. Para validar extração e PDFs de Python, listas e Direito Constitucional pelo proxy Next.js, use `python scripts/verify-python-law.py` (requer `pypdf`).
+Consulte a [matriz de testes e os resultados da auditoria](docs/testing.md): 169 testes Java na versão atual; quatro testes Python de tradução e 55 cenários HTTP da auditoria anterior, mais buscas ampliadas e verificações de tradução descritas na matriz. O teste real opcional pode ser repetido com `python scripts/verify-live.py`. Para validar extração e PDFs de Python, listas e Direito Constitucional pelo proxy Next.js, use `python scripts/verify-python-law.py` (requer `pypdf`).
 
 ## Para estudar e evoluir
 

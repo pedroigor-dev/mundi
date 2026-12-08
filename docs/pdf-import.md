@@ -1,0 +1,84 @@
+# Importar questões de provas em PDF
+
+No card inicial, abra **Importar questões de uma prova em PDF**, cole o link HTTPS direto
+e clique em **Importar questões**. A matéria é um rótulo; o assunto é um filtro opcional
+por palavras do enunciado. Deixe o assunto vazio para percorrer a prova. Use **A partir da
+questão** para importar outro lote de até 20. Revise e remova itens antes de baixar o caderno.
+
+A busca comum também processa PDFs encontrados no índice e um PDF vinculado a páginas
+relacionadas que não produziram questões HTML. Uma referência oficial do ENEM 2024 foi
+configurada para a consulta Matemática / ENEM 2024. Não há catálogo completo de concursos.
+
+## O que é preservado
+
+O PDFBox localiza marcadores numerados e identifica uma ou duas colunas. A ordem é coluna
+esquerda, direita e página seguinte. Cada questão vira um ou mais recortes PNG a 144 dpi,
+incluídos no HTML e no caderno A4. Assim, figuras, tabelas, fórmulas e a tipografia original
+não precisam ser reconstruídas. Alternativas com imagens abaixo da última linha de texto
+são preservadas até o próximo marcador, em vez de cortar no último texto detectado.
+
+Os decodificadores JPEG2000 e JBIG2 acompanham o backend. Os recursos de imagem das páginas
+selecionadas são decodificados antes da renderização: uma falha de leitura interrompe a
+importação, evitando a exportação silenciosa de uma área vazia. Essa checagem inclui imagens
+em XObjects e formulários aninhados; a revisão visual continua necessária para layouts especiais.
+
+O texto extraído serve para busca e descrição acessível; a notação matemática nessa camada
+pode perder a ordem. O recorte visual é a referência. A URL aponta à página original e o
+título mantém o número original da questão. O caderno Mundi renumera a seleção de 1 a 20.
+
+**PT-BR/EN-US não traduz o interior dos recortes.** Os avisos e o caderno podem mudar de
+idioma, mas o texto que faz parte da imagem permanece como no original. A interface informa isso.
+
+## Formatos e limites
+
+- PDFs digitais, com texto selecionável, páginas verticais e layout consistente de uma ou duas colunas.
+- Reconhece `QUESTÃO 123` ou número isolado em negrito, com sequência consistente.
+- Exige cinco alternativas A–E reconhecíveis; não cobre automaticamente provas de quatro alternativas, certo/errado ou discursivas.
+- Até 20 MB, 60 páginas, 20 questões por lote e 40 segundos de extração entre operações.
+- Até três segmentos de coluna por questão. Textos compartilhados, mudanças de layout e questões muito longas exigem conferência no original; não há interpretação semântica do contexto.
+- Digitalizações sem camada textual não passam por OCR. PDFs protegidos, páginas rotacionadas e numeração ambígua não são contornados.
+- Não há upload de arquivo local nesta versão; a entrada é um link público HTTPS.
+- Não é possível garantir cobertura de todo PDF. O resultado pode ser parcial e os avisos devem ser revisados.
+
+## Coleta e memória
+
+O coletor respeita a mesma política de DNS público e robots.txt usada pelas páginas HTML.
+Não segue redirecionamentos. Verifica MIME e `%PDF-`, limite de bytes e tempo de rede. PDFs
+baixados usam cache de até 20 MB por dez minutos. A extração é serializada e os recortes têm
+limites de 1 MB por imagem e 7 MB por importação, antes de Base64. O registro temporário de
+questões continua limitado a 32 MB e 30 minutos; listas podem expirar antes por pressão de cache.
+
+O servidor do INEP não forneceu seu certificado intermediário completo durante o teste.
+O script Windows permite buscar **somente** o certificado emissor publicado em
+`http://secure.globalsign.com/cacert/rnpicpedugr46ovtlsca2025.crt`, via AIA. A cadeia ainda
+precisa ser validada contra as raízes confiáveis do JDK; não há SSL desativado ou certificados
+adicionados ao sistema. Outros ambientes podem configurar as mesmas propriedades JVM:
+
+```text
+-Dcom.sun.security.enableAIAcaIssuers=true
+-Dcom.sun.security.allowedAIALocations=http://secure.globalsign.com/cacert/rnpicpedugr46ovtlsca2025.crt
+```
+
+## API e verificação
+
+```http
+POST /api/v1/pdfs/import
+Content-Type: application/json
+
+{"url":"https://exemplo.org/prova.pdf","topic":"","firstQuestion":1}
+```
+
+Retorna o mesmo contrato de busca e registra os IDs para a exportação normal. Entradas
+inválidas retornam 400, falha de extração/coleta retorna 422, importação concorrente retorna 429.
+O frontend usa `/api/pdfs/import`, sem expor credenciais.
+
+```powershell
+npm run test:api
+npm run build
+python scripts/verify-pdf-import.py
+```
+
+O último comando acessa fontes reais, requer `pypdf` e os dois servidores. Importa até 20
+questões de cada prova e exporta as três primeiras de cada uma para inspeção em `output/pdf/`.
+Os PDFs de origem, extrações e renderizações de revisão ficam ignorados pelo Git. Os testes
+unitários usam provas sintéticas autorais, sem dependência de rede.

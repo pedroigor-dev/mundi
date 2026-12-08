@@ -24,7 +24,7 @@ Edite `backend/src/main/resources/sources.json` e reinicie o backend. Para mante
 5. Aumente `version`, execute `mvnw test` e faça uma busca real pontual.
 6. Confira origem, enunciados incompletos, fórmulas e avisos. Publique um commit que explique a mudança observada no site.
 
-O parser inicial exige títulos de questão numerados. Sites com outra organização precisam de um novo adaptador de extração. Leitura de PDFs e páginas com renderização obrigatória por JavaScript não são suportadas nesta etapa. Imagens são preservadas no HTML e incorporadas durante a exportação PDF; o CDN também precisa permitir coleta no robots.txt.
+O parser inicial exige títulos de questão numerados. Sites com outra organização precisam de um novo adaptador de extração. PDFs digitais usam o extrator visual descrito em `pdf-import.md`; páginas com renderização obrigatória por JavaScript não são suportadas. Imagens são preservadas no HTML e incorporadas durante a exportação PDF; o CDN também precisa permitir coleta no robots.txt.
 
 Ao adicionar uma fonte, teste figuras, imagens de fórmula, MathML/SVG e alternativas. Confira `mediaIssues` e gere um PDF para inspeção visual. Não amplie a lista de tags, atributos ou hosts apenas para contornar um erro: cada recurso novo precisa de tratamento e teste. A versão atual do Toda Matéria é `3`, incluindo preservação de mídia e estrutura.
 

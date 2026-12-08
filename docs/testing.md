@@ -126,3 +126,28 @@ python scripts/verify-python-law.py
 ```
 
 O script usa páginas reais, consome cota de busca e não faz parte da CI offline. Valida respostas, fontes, enunciados no PDF, numeração, alternativas e referências. Salva os três PDFs e `python-law-verification.json` em `output/pdf/`, ignorado pelo Git. O modo de extração textual `layout` preserva a ordem visual de trechos com fontes distintas, como código inline.
+
+## Importação de provas PDF — 08/12/2026
+
+- 169 testes Java passaram e o build Next.js passou, incluindo a rota `/api/pdfs/import`.
+- Fixtures autorais cobrem uma e duas colunas, continuação entre colunas, limites de páginas/bytes/tempo, PDF inválido ou sem texto, filtro por assunto, questão inicial e alternativas incompletas.
+- A preservação de mídia é testada com figuras vetoriais, imagem abaixo da última alternativa e JPEG2000 incorporado. O decoder JBIG2 também é verificado.
+- O coletor valida MIME, assinatura, robots e redirecionamentos. Uma interrupção transitória do handshake TLS permite uma repetição; falhas de confiança no certificado não são repetidas nem ignoradas.
+- Mockito usa agente explícito na JVM de testes, evitando depender de autoanexação no JDK.
+
+| Prova pública | Questões importadas | Amostra exportada | Páginas da amostra |
+| --- | ---: | ---: | ---: |
+| INEP ENEM 2024, segundo dia, caderno azul, a partir da 136 | 20 | 3 | 5 |
+| FGV Paulínia 2021, Analista Clínico, tipo 1 | 20 | 3 | 4 |
+
+As amostras foram renderizadas e inspecionadas. A inspeção detectou uma figura JPEG2000
+ausente na questão 138 do ENEM; após adicionar o codec e a checagem prévia de imagens,
+a figura foi confirmada no PDF final. Os originais e resultados não são versionados.
+
+No navegador, o formulário importou 20 questões do ENEM e baixou um caderno de 23 páginas
+com 21 imagens de recortes, questão 20 e referências. O número de recortes pode superar o
+de questões quando há continuação em outra coluna. Esse teste usa o frontend e o backend reais.
+
+Repetição das duas amostras: `python scripts/verify-pdf-import.py` com os servidores ativos
+e `pypdf` instalado. A extração atual exige texto selecionável e alternativas A–E; não inclui
+OCR, tradução do interior dos recortes ou garantia de cobertura de todo formato de prova.
