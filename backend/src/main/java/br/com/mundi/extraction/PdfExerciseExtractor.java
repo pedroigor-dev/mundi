@@ -193,6 +193,7 @@ public class PdfExerciseExtractor {
     private static float questionTop(List<Line> lines, int index) {
         var marker = lines.get(index);
         float top = marker.y - marker.height - 3;
+        int firstMathRow = index;
         // Tall inline matrices can begin above the baseline of "4. Sejam ...".
         // Include the immediately preceding, right-indented math rows in that question.
         for (int i = index - 1; i >= 0; i--) {
@@ -201,7 +202,11 @@ public class PdfExerciseExtractor {
                     || TextSearch.normalize(row.text).matches(".*[a-z]{3,}.*")) break;
             // Vector brackets can extend above the font's reported text height.
             top = Math.min(top, Math.max(42, row.y - row.height - 10));
+            firstMathRow = i;
         }
+        // Extra bracket padding must not consume the preceding question's final line.
+        if (firstMathRow < index && firstMathRow > 0)
+            top = Math.max(top, lines.get(firstMathRow - 1).y + 6);
         return top;
     }
 
