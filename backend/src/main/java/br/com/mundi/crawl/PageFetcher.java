@@ -8,6 +8,7 @@ import crawlercommons.robots.SimpleRobotRulesParser;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
+import java.util.List;
 import org.jsoup.Connection;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
@@ -64,7 +65,7 @@ public class PageFetcher {
             throw new IOException("Não foi possível verificar o robots.txt da fonte.");
         }
         var rules = new SimpleRobotRulesParser().parseContent(uri.toString(), response.bodyAsBytes(),
-                response.contentType(), "MundiBot");
+                response.contentType(), List.of("MundiBot"));
         robots.put(source.host(), rules);
         return rules;
     }

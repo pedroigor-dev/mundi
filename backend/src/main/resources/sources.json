@@ -6,8 +6,10 @@
     "subject": "Matemática",
     "contentSelector": "#article",
     "headingSelector": "h2, h3",
-    "removeSelector": "script, style, .answer-contents, .answer-labels, .answer-buttons, .ad-unit, nav, footer",
-    "version": "1"
+    "removeSelector": "script, style, .answer-contents, .answer-labels, .answer-buttons, .ad-unit, nav, footer, .answer-info, button, input",
+    "version": "2",
+    "stopBeforeSelector": ".hidden-content",
+    "stopAfterSelector": ".multiple-choice-wrapper"
   },
   {
     "name": "Toda Matéria",
@@ -16,8 +18,10 @@
     "subject": "Português",
     "contentSelector": "#article",
     "headingSelector": "h2, h3",
-    "removeSelector": "script, style, .answer-contents, .answer-labels, .answer-buttons, .ad-unit, nav, footer",
-    "version": "1"
+    "removeSelector": "script, style, .answer-contents, .answer-labels, .answer-buttons, .ad-unit, nav, footer, .answer-info, button, input",
+    "version": "2",
+    "stopBeforeSelector": ".hidden-content",
+    "stopAfterSelector": ".multiple-choice-wrapper"
   },
   {
     "name": "Toda Matéria",
@@ -26,8 +30,10 @@
     "subject": "Ciências",
     "contentSelector": "#article",
     "headingSelector": "h2, h3",
-    "removeSelector": "script, style, .answer-contents, .answer-labels, .answer-buttons, .ad-unit, nav, footer",
-    "version": "1"
+    "removeSelector": "script, style, .answer-contents, .answer-labels, .answer-buttons, .ad-unit, nav, footer, .answer-info, button, input",
+    "version": "2",
+    "stopBeforeSelector": ".hidden-content",
+    "stopAfterSelector": ".multiple-choice-wrapper"
   },
   {
     "name": "Toda Matéria",
@@ -36,8 +42,10 @@
     "subject": "História",
     "contentSelector": "#article",
     "headingSelector": "h2, h3",
-    "removeSelector": "script, style, .answer-contents, .answer-labels, .answer-buttons, .ad-unit, nav, footer",
-    "version": "1"
+    "removeSelector": "script, style, .answer-contents, .answer-labels, .answer-buttons, .ad-unit, nav, footer, .answer-info, button, input",
+    "version": "2",
+    "stopBeforeSelector": ".hidden-content",
+    "stopAfterSelector": ".multiple-choice-wrapper"
   },
   {
     "name": "Toda Matéria",
@@ -46,7 +54,9 @@
     "subject": "Geografia",
     "contentSelector": "#article",
     "headingSelector": "h2, h3",
-    "removeSelector": "script, style, .answer-contents, .answer-labels, .answer-buttons, .ad-unit, nav, footer",
-    "version": "1"
+    "removeSelector": "script, style, .answer-contents, .answer-labels, .answer-buttons, .ad-unit, nav, footer, .answer-info, button, input",
+    "version": "2",
+    "stopBeforeSelector": ".hidden-content",
+    "stopAfterSelector": ".multiple-choice-wrapper"
   }
 ]

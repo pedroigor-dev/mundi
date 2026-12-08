@@ -15,7 +15,7 @@ import static org.mockito.Mockito.*;
 
 class SearchServiceTest {
     private final Source source = new Source("Fixture", "example.com", "https://example.com/index", "Matemática",
-            "article", "h2", ".answer", "1");
+            "article", "h2", ".answer", "1", null, null);
     private final SourceCatalog catalog = mock(SourceCatalog.class);
     private final PageFetcher fetcher = mock(PageFetcher.class);
     private final SearchService service = new SearchService(catalog, fetcher, new ExerciseExtractor(), new UrlPolicy());

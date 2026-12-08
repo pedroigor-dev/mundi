@@ -7,7 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ExerciseExtractorTest {
     private final Source source = new Source("Fixture", "example.com", "https://example.com/index", "Matemática",
-            "article", "h2,h3", ".answer,script,style", "1");
+            "article", "h2,h3", ".answer,script,style,.answer-info,button", "1", ".hidden-content", ".multiple-choice-wrapper");
     private final ExerciseExtractor extractor = new ExerciseExtractor();
 
     @Test
@@ -28,6 +28,23 @@ class ExerciseExtractorTest {
         assertThat(items.get(1).requiresImage()).isTrue();
         assertThat(items.getFirst().sourceUrl()).isEqualTo("https://example.com/exercises");
         assertThat(items.getFirst().id()).isEqualTo(extractor.extract(document, source, "https://example.com/exercises").getFirst().id());
+    }
+
+    @Test
+    void stopsAtAnswerContainerAndIgnoresNestedSolutionsAndPromotions() {
+        var document = Jsoup.parse("""
+                <article><h2>Questão 1</h2>
+                <div class="multiple-choice-wrapper"><p>Qual é a metade do número vinte?</p>
+                <p>a) 5 b) 10</p><button>Validar resposta</button><div class="answer-info">Gabarito explicado: 10.</div></div>
+                <p>Ferramentas promocionais que não pertencem ao enunciado.</p>
+                <h2>Questão 2</h2><p>Calcule um quarto de quarenta e explique seu raciocínio.</p>
+                <div class="hidden-content">Solução detalhada.</div><p>Leia também outros artigos.</p>
+                </article>
+                """);
+        var items = extractor.extract(document, source, "https://example.com/exercises");
+        assertThat(items).hasSize(2);
+        assertThat(items.getFirst().prompt()).contains("a) 5").doesNotContain("Gabarito", "Validar", "promocionais");
+        assertThat(items.get(1).prompt()).doesNotContain("Solução", "outros artigos");
     }
 
     @Test

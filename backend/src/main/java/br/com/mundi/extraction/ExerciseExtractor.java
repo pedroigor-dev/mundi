@@ -28,7 +28,7 @@ public class ExerciseExtractor {
             List<String> paragraphs = new ArrayList<>();
             boolean requiresImage = false;
             for (Element sibling = heading.nextElementSibling(); sibling != null; sibling = sibling.nextElementSibling()) {
-                if (sibling.is("h1,h2,h3,h4,h5,h6")) {
+                if (sibling.is("h1,h2,h3,h4,h5,h6") || matches(sibling, source.stopBeforeSelector())) {
                     break;
                 }
                 var text = sibling.text();
@@ -40,6 +40,9 @@ public class ExerciseExtractor {
                 requiresImage |= !sibling.select("img, svg, math").isEmpty();
                 if (!text.isBlank()) {
                     paragraphs.add(text);
+                }
+                if (matches(sibling, source.stopAfterSelector())) {
+                    break;
                 }
             }
             var prompt = String.join("\n", paragraphs);
@@ -53,5 +56,9 @@ public class ExerciseExtractor {
             }
         }
         return List.copyOf(exercises);
+    }
+
+    private boolean matches(Element element, String selector) {
+        return selector != null && !selector.isBlank() && element.is(selector);
     }
 }
