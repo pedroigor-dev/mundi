@@ -6,9 +6,9 @@ import GlyphAura from './GlyphAura';
 import Ribbons from './Ribbons';
 import LiquidButton from './LiquidButton';
 import Logo from './Logo';
-import { Question, Subject, searchQuestions, subjects, topicsFor } from '../lib/questions';
+import { searchExercises, SearchResponse } from '../lib/search-api';
 
-type Result = { subject: Subject | null; subjectInput: string; term: string; items: Question[] };
+type Result = SearchResponse & { subject: string; term: string };
 type Phase = 'idle' | 'searching' | 'leaving';
 
 export default function Home() {
@@ -24,6 +24,8 @@ export default function Home() {
   const timers = useRef<number[]>([]);
   const listRef = useRef<HTMLOListElement>(null);
   const [scrolls, setScrolls] = useState(false);
+  const [subjects, setSubjects] = useState<string[]>([]);
+  const activeRequest = useRef<AbortController | null>(null);
 
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -34,12 +36,23 @@ export default function Home() {
     return () => window.removeEventListener('resize', measure);
   }, [result]);
 
-  useEffect(() => () => timers.current.forEach(id => window.clearTimeout(id)), []);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/subjects', { signal: controller.signal })
+      .then(response => response.ok ? response.json() : [])
+      .then(data => { if (Array.isArray(data)) setSubjects(data); })
+      .catch(() => {});
+    return () => {
+      controller.abort();
+      activeRequest.current?.abort();
+      timers.current.forEach(id => window.clearTimeout(id));
+    };
+  }, []);
 
   const later = (fn: () => void, ms: number) => { timers.current.push(window.setTimeout(fn, ms)); };
   const signal = (key: 'pulse' | 'burst' | 'deny') => setSignals(current => ({ ...current, [key]: current[key] + 1 }));
 
-  function run(subjectValue: string, termValue: string) {
+  async function run(subjectValue: string, termValue: string) {
     if (phase !== 'idle') return;
     if (!subjectValue.trim() || !termValue.trim()) {
       setError('Preencha a matéria e o assunto.');
@@ -49,19 +62,23 @@ export default function Home() {
     setError('');
     signal('burst');
     setEdge(true);
-    const { subject, results } = searchQuestions(subjectValue, termValue);
-    const next = { subject, subjectInput: subjectValue.trim(), term: termValue.trim(), items: results };
-    if (result) {
-      setScene(true);
-      setResult(next);
-      later(() => setEdge(false), 1100);
-      return;
-    }
     setPhase('searching');
     setScene(true);
-    later(() => setPhase('leaving'), 2000);
-    later(() => { setResult(next); setPhase('idle'); }, 2500);
-    later(() => setEdge(false), 2900);
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    try {
+      const response = await searchExercises(subjectValue.trim(), termValue.trim(), controller.signal);
+      if (controller.signal.aborted) return;
+      const next = { ...response, subject: subjectValue.trim(), term: termValue.trim() };
+      setPhase('leaving');
+      later(() => { setResult(next); setPhase('idle'); setEdge(false); }, 450);
+    } catch (cause) {
+      if (controller.signal.aborted) return;
+      setError(cause instanceof Error ? cause.message : 'Não foi possível concluir a busca.');
+      setPhase('idle');
+      setEdge(false);
+      setScene(Boolean(result));
+    }
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -69,12 +86,13 @@ export default function Home() {
     run(subjectInput, term);
   }
 
-  function pickTopic(topic: string) {
-    setTerm(topic);
-    run(result?.subject ?? subjectInput, topic);
-  }
-
   function reset() {
+    activeRequest.current?.abort();
+    timers.current.forEach(id => window.clearTimeout(id));
+    timers.current = [];
+    setPhase('idle');
+    setEdge(false);
+    setError('');
     setResult(null);
     setScene(false);
     requestAnimationFrame(() => document.getElementById('materia')?.focus());
@@ -104,12 +122,12 @@ export default function Home() {
             </div>
             <label className="prompt-label" htmlFor="materia">Matéria:</label>
             <div className="dark-input">
-              <input id="materia" list="materias" autoComplete="off" placeholder="Ex.: Matemática" value={subjectInput} disabled={busy} onChange={event => { setSubjectInput(event.target.value); setError(''); signal('pulse'); }} aria-invalid={Boolean(error && !subjectInput.trim())} />
+              <input id="materia" list="materias" maxLength={80} autoComplete="off" placeholder="Ex.: Matemática" value={subjectInput} disabled={busy} onChange={event => { setSubjectInput(event.target.value); setError(''); signal('pulse'); }} aria-invalid={Boolean(error && !subjectInput.trim())} />
             </div>
             <datalist id="materias">{subjects.map(subject => <option key={subject} value={subject} />)}</datalist>
             <label className="prompt-label" htmlFor="assunto">Exercícios sobre:</label>
             <div className="dark-input">
-              <input id="assunto" autoComplete="off" placeholder="Ex.: frações" value={term} disabled={busy} onChange={event => { setTerm(event.target.value); setError(''); signal('pulse'); }} aria-invalid={Boolean(error && !term.trim())} />
+              <input id="assunto" maxLength={120} autoComplete="off" placeholder="Ex.: frações" value={term} disabled={busy} onChange={event => { setTerm(event.target.value); setError(''); signal('pulse'); }} aria-invalid={Boolean(error && !term.trim())} />
             </div>
             <p className="error" role="alert">{error}</p>
             <LiquidButton type="submit" busy={busy} disabled={busy}>{busy ? 'Buscando…' : 'Gerar exercícios'}</LiquidButton>
@@ -119,25 +137,26 @@ export default function Home() {
         {result && <section className="results" key="results" aria-live="polite">
           <div className="results-head">
             <div>
-              <small>{result.subject ?? result.subjectInput}</small>
+              <small>{result.subject}</small>
               <h2>{result.term}</h2>
             </div>
             <span className="count">{result.items.length} {result.items.length === 1 ? 'exercício' : 'exercícios'}</span>
           </div>
 
-          {!result.subject && <div className="empty">
-            <p>Não encontrei a matéria “{result.subjectInput}”. Escolha uma destas:</p>
-            <div className="chips">{subjects.map(subject => <button type="button" key={subject} onClick={() => { setSubjectInput(subject); run(subject, result.term); }}>{subject}</button>)}</div>
+          {!found && <div className="empty">
+            <p>Nenhum exercício encontrado nas fontes consultadas. Tente outro assunto ou uma matéria disponível.</p>
+            <div className="chips">{subjects.map(subject => <button type="button" disabled={busy} key={subject} onClick={() => { setSubjectInput(subject); reset(); }}>{subject}</button>)}</div>
           </div>}
-
-          {result.subject && !found && <div className="empty">
-            <p>Nenhum exercício de {result.subject} sobre “{result.term}”. Assuntos disponíveis:</p>
-            <div className="chips">{topicsFor(result.subject).map(topic => <button type="button" key={topic} onClick={() => pickTopic(topic)}>{topic}</button>)}</div>
-          </div>}
+          <p className="crawl-status">{result.pagesVisited} páginas consultadas · Confira os enunciados antes de usar em aula.</p>
+          {result.warnings.length > 0 && <details className="crawl-warnings"><summary>Avisos da busca ({result.warnings.length})</summary><ul>{result.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul></details>}
 
           {found && <ol ref={listRef} className={scrolls ? 'list scroll' : 'list'}>{result.items.map((item, index) => <li key={item.id} style={{ animationDelay: `${index * 60}ms` }}>
             <span className="num">{String(index + 1).padStart(2, '0')}</span>
-            <p>{item.prompt}</p>
+            <div className="exercise-content">
+              <p>{item.prompt}</p>
+              <a className="source-link" href={item.sourceUrl} target="_blank" rel="noreferrer">Fonte: {item.sourceName} ↗</a>
+              {item.requiresImage && <small className="image-notice">Este exercício contém imagem ou fórmula visual. Consulte a fonte.</small>}
+            </div>
             <button type="button" className="remove" aria-label={`Remover exercício ${index + 1}`} onClick={() => setResult(current => current && { ...current, items: current.items.filter(entry => entry.id !== item.id) })}>×</button>
           </li>)}</ol>}
 
@@ -152,7 +171,7 @@ export default function Home() {
     {found && result && <article className="worksheet">
       <h1>{title}</h1>
       <p>Nome: __________________________________________ Data: ____ / ____ / ______</p>
-      <ol>{result.items.map(item => <li key={item.id}>{item.prompt}<div className="answer-lines" /></li>)}</ol>
+      <ol>{result.items.map(item => <li key={item.id}><p>{item.prompt}</p><small>Fonte: {item.sourceUrl}</small>{item.requiresImage && <p>Consulte a imagem ou fórmula na página original.</p>}<div className="answer-lines" /></li>)}</ol>
     </article>}
   </>;
 }

@@ -22,6 +22,6 @@ class SearchApiTest {
 
     @Test
     void returnsConfiguredSubjects() throws Exception {
-        mvc.perform(get("/api/v1/subjects")).andExpect(status().isOk()).andExpect(jsonPath("$[0]").value("Matemática"));
+        mvc.perform(get("/api/v1/subjects")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(5));
     }
 }

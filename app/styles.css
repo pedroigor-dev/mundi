@@ -103,6 +103,15 @@ input::-webkit-calendar-picker-indicator { display: none !important; }
 .list li:last-child { border-bottom: 0; }
 .num { font-variant-numeric: tabular-nums; font-size: .78rem; font-weight: 700; color: #a0a0a0; padding-top: 3px; }
 .list p { margin: 0; line-height: 1.55; font-size: .96rem; }
+.exercise-content { min-width: 0; }
+.exercise-content p { white-space: pre-line; overflow-wrap: anywhere; }
+.source-link { display: inline-block; margin-top: 9px; color: #315a48; font-size: .78rem; text-underline-offset: 3px; }
+.image-notice { display: block; margin-top: 6px; color: #785408; line-height: 1.4; }
+.crawl-status { color: #626262; font-size: .77rem; line-height: 1.5; }
+.crawl-warnings { margin-bottom: 12px; color: #785408; font-size: .8rem; line-height: 1.5; }
+.crawl-warnings summary { cursor: pointer; }
+.worksheet small { display: block; overflow-wrap: anywhere; font-size: 8pt; }
+.worksheet li p { white-space: pre-line; }
 .remove { width: 30px; height: 30px; border-radius: 50%; border: 1px solid transparent; background: none; color: #a0a0a0; font-size: 1.2rem; line-height: 1; }
 .remove:hover { color: var(--ink); background: var(--soft); border-color: var(--line); }
 
