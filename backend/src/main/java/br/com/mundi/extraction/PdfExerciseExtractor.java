@@ -199,7 +199,8 @@ public class PdfExerciseExtractor {
             var row = lines.get(i);
             if (marker.y - row.y > 90 || row.x < marker.x + 30
                     || TextSearch.normalize(row.text).matches(".*[a-z]{3,}.*")) break;
-            top = Math.min(top, row.y - row.height - 3);
+            // Vector brackets can extend above the font's reported text height.
+            top = Math.min(top, Math.max(42, row.y - row.height - 10));
         }
         return top;
     }

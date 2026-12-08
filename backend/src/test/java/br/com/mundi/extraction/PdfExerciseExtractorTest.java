@@ -156,6 +156,10 @@ class PdfExerciseExtractorTest {
                 text(stream, 35, 720, "1. Calcule o valor da primeira expressao apresentada.");
                 text(stream, 35, 700, "a) Considere x = 2 para realizar o calculo.");
                 text(stream, 160, 640, "[1 2 3]");
+                stream.setNonStrokingColor(java.awt.Color.RED);
+                stream.addRect(155, 652, 55, 2);
+                stream.fill();
+                stream.setNonStrokingColor(java.awt.Color.BLACK);
                 text(stream, 35, 620, "2. Sejam as matrizes. Qual alternativa esta correta?");
                 text(stream, 160, 600, "[4 5 6]");
                 for (int i = 0; i < 4; i++) text(stream, 35, 570 - i * 16, (char) ('A' + i) + ") Alternativa " + i);
@@ -166,6 +170,17 @@ class PdfExerciseExtractorTest {
             assertThat(result.items()).hasSize(2);
             assertThat(result.items().getFirst().prompt()).doesNotContain("[1 2 3]");
             assertThat(result.items().get(1).prompt()).contains("[1 2 3]", "[4 5 6]", "D) Alternativa 3");
+            var image = org.jsoup.Jsoup.parse(result.items().get(1).contentHtml()).selectFirst("img");
+            var png = java.util.Base64.getDecoder().decode(image.attr("src").split(",", 2)[1]);
+            var crop = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
+            int redPixels = 0;
+            for (int y = 0; y < crop.getHeight(); y++) {
+                for (int x = 0; x < crop.getWidth(); x++) {
+                    var color = new java.awt.Color(crop.getRGB(x, y));
+                    if (color.getRed() > 200 && color.getGreen() < 50) redPixels++;
+                }
+            }
+            assertThat(redPixels).isGreaterThan(250);
         }
     }
 
