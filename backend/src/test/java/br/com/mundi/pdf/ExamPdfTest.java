@@ -16,6 +16,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ExamPdfTest {
+    @Test
+    void rendersEnglishLabelsAndTranslationNotice() throws Exception {
+        String html = "<p>Which planet is closest to the Sun?</p><p>A) Mercury B) Mars</p>";
+        var pdf = new ExamPdfRenderer().render(new ExamRequest("Science", "Solar system", List.of("sample"), "en-US"),
+                List.of(new ExamPdfRenderer.Question(exercise("sample", html), html)));
+        try (var document = Loader.loadPDF(pdf)) {
+            String text = new PDFTextStripper().getText(document);
+            assertThat(text).contains("Practice booklet", "QUESTION 01", "Question references", "NAME", "PAGE",
+                    "Automatically translated", "Which planet").doesNotContain("Caderno", "QUESTÃO", "NOME", "PÁGINA");
+        }
+    }
+
     static Exercise exercise(String id, String html) {
         return new Exercise(id, "Questão autoral de teste", "https://example.com/exercise", "Fonte de teste",
                 "Exercícios autorais", "3", true, html, List.of());

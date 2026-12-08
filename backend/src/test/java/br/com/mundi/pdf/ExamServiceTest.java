@@ -8,6 +8,18 @@ import static org.mockito.Mockito.*;
 
 class ExamServiceTest {
     @Test
+    void refusesToLabelPortugueseQuestionsAsEnglish() {
+        var registry = new ExerciseRegistry();
+        registry.remember(List.of(ExamPdfTest.exercise("original", "<p>Texto original</p>")));
+        var assets = mock(ExamAssets.class);
+        var renderer = mock(ExamPdfRenderer.class);
+        var service = new ExamService(registry, assets, renderer);
+        assertThatThrownBy(() -> service.export(new ExamRequest("Science", "Solar system", List.of("original"), "en-US")))
+                .hasMessageContaining("400");
+        verifyNoInteractions(assets, renderer);
+    }
+
+    @Test
     void preservesSelectionOrderAndRecoversAfterRendererFailure() throws Exception {
         var registry = new ExerciseRegistry();
         var first = ExamPdfTest.exercise("first", "<p>First question</p>");

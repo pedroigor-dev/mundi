@@ -25,29 +25,34 @@ public class ExamPdfRenderer {
             if (input == null) throw new IOException("Layout PDF não encontrado.");
             css = new String(input.readAllBytes(), StandardCharsets.UTF_8);
         }
-        var html = new StringBuilder("<html><head><meta charset='UTF-8'/><title>Mundi - Caderno de questões</title><style>")
+        boolean english = "en-US".equals(request.language());
+        if (english) {
+            css = css.replace("CADERNO DE ESTUDO", "STUDY BOOKLET")
+                    .replace("PÁGINA ", "PAGE ").replace(" DE ", " OF ");
+        }
+        var html = new StringBuilder((english ? "<html lang='en-US'><head><meta charset='UTF-8'/><title>Mundi - Practice booklet</title><style>" : "<html><head><meta charset='UTF-8'/><title>Mundi - Caderno de questões</title><style>"))
                 .append(css).append("</style></head><body>")
-                .append("<div class='running-header'>mundi. <span>CADERNO DE QUESTÕES</span></div>")
-                .append("<div class='masthead'><div class='brand'>mundi<span>.</span></div><div class='eyebrow'>ESTUDO COM DIREÇÃO</div>")
-                .append("<h1>Caderno de questões</h1><p>").append(escape(request.subject()))
+                .append((english ? "<div class='running-header'>mundi. <span>PRACTICE BOOKLET</span></div>" : "<div class='running-header'>mundi. <span>CADERNO DE QUESTÕES</span></div>"))
+                .append((english ? "<div class='masthead'><div class='brand'>mundi<span>.</span></div><div class='eyebrow'>FOCUSED STUDY</div>" : "<div class='masthead'><div class='brand'>mundi<span>.</span></div><div class='eyebrow'>ESTUDO COM DIREÇÃO</div>"))
+                .append((english ? "<h1>Practice booklet</h1><p>" : "<h1>Caderno de questões</h1><p>")).append(escape(request.subject()))
                 .append(" <span class='separator'>/</span> ").append(escape(request.topic())).append("</p></div>")
-                .append("<table class='candidate'><tr><td colspan='2'>NOME <span class='write-line'>________________________________________________________</span></td></tr>")
-                .append("<tr><td>TURMA _______________________</td><td>DATA ______ / ______ / __________</td></tr></table>")
-                .append("<div class='instructions'><strong>ANTES DE COMEÇAR</strong><p>Leia os enunciados com atenção. Nas questões objetivas, assinale a alternativa solicitada. Use o espaço de resolução para seus cálculos.</p>")
-                .append("<p>Material de estudo com ").append(questions.size())
-                .append(questions.size() == 1 ? " questão selecionada." : " questões selecionadas.")
-                .append(" Não é uma prova oficial. Referências ao final.</p></div>");
+                .append((english ? "<table class='candidate'><tr><td colspan='2'>NAME <span class='write-line'>________________________________________________________</span></td></tr>" : "<table class='candidate'><tr><td colspan='2'>NOME <span class='write-line'>________________________________________________________</span></td></tr>"))
+                .append((english ? "<tr><td>CLASS _______________________</td><td>DATE ______ / ______ / __________</td></tr></table>" : "<tr><td>TURMA _______________________</td><td>DATA ______ / ______ / __________</td></tr></table>"))
+                .append((english ? "<div class='instructions'><strong>BEFORE YOU BEGIN</strong><p>Read each question carefully. For multiple-choice questions, select the requested option. Use the working space for your calculations.</p>" : "<div class='instructions'><strong>ANTES DE COMEÇAR</strong><p>Leia os enunciados com atenção. Nas questões objetivas, assinale a alternativa solicitada. Use o espaço de resolução para seus cálculos.</p>"))
+                .append((english ? "<p>Study material with " : "<p>Material de estudo com ")).append(questions.size())
+                .append(questions.size() == 1 ? (english ? " selected question." : " questão selecionada.") : (english ? " selected questions." : " questões selecionadas."))
+                .append((english ? " This is not an official exam. References are listed at the end.</p><p>Automatically translated. Review technical terms before use. Formulas and text within images are preserved in their original language.</p></div>" : " Não é uma prova oficial. Referências ao final.</p></div>"));
 
         for (int i = 0; i < questions.size(); i++) {
             var question = questions.get(i);
-            html.append("<div class='question'><h2>QUESTÃO ").append(String.format("%02d", i + 1))
+            html.append((english ? "<div class='question'><h2>QUESTION " : "<div class='question'><h2>QUESTÃO ")).append(String.format("%02d", i + 1))
                     .append(" <span>").append(escape(request.subject())).append("</span></h2>")
                     .append("<div class='question-body'>").append(question.html()).append("</div>")
-                    .append("<div class='question-source'>Fonte: ").append(escape(question.exercise().sourceName()))
-                    .append(" · referência ").append(i + 1).append("</div>")
-                    .append("<div class='workspace'><span>RESOLUÇÃO / ANOTAÇÕES</span><div></div><div></div></div></div>");
+                    .append((english ? "<div class='question-source'>Source: " : "<div class='question-source'>Fonte: ")).append(escape(question.exercise().sourceName()))
+                    .append((english ? " · reference " : " · referência ")).append(i + 1).append("</div>")
+                    .append((english ? "<div class='workspace'><span>WORKING SPACE / NOTES</span><div></div><div></div></div></div>" : "<div class='workspace'><span>RESOLUÇÃO / ANOTAÇÕES</span><div></div><div></div></div></div>"));
         }
-        html.append("<div class='references'><h2>Referências das questões</h2><p>Consulte as páginas originais para autoria, contexto e resoluções. O conteúdo pertence às respectivas fontes.</p><ol>");
+        html.append((english ? "<div class='references'><h2>Question references</h2><p>See the original pages for authorship, context and solutions. Content belongs to the respective sources. Original publication titles are retained.</p><ol>" : "<div class='references'><h2>Referências das questões</h2><p>Consulte as páginas originais para autoria, contexto e resoluções. O conteúdo pertence às respectivas fontes.</p><ol>"));
         for (var question : questions) {
             String url = question.exercise().sourceUrl();
             html.append("<li><strong>").append(escape(question.exercise().sourceTitle())).append("</strong><br/>")

@@ -27,6 +27,9 @@ public class ExamService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A lista contém questões repetidas.");
         }
         var exercises = registry.find(request.exerciseIds());
+        if (exercises.stream().anyMatch(item -> !request.language().equals(item.language()))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Aguarde a tradução das questões antes de exportar neste idioma.");
+        }
         if (!capacity.tryAcquire()) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Há um PDF em preparação. Tente novamente em instantes.");
         }

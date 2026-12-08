@@ -8,7 +8,9 @@
     "build": "next build",
     "start": "next start",
     "dev:api": "powershell -NoProfile -File scripts/start-backend.ps1",
-    "test:api": "powershell -NoProfile -File scripts/start-backend.ps1 -Action test"
+    "test:api": "powershell -NoProfile -File scripts/start-backend.ps1 -Action test",
+    "setup:translation": "powershell -NoProfile -File scripts/start-translator.ps1 -Setup",
+    "dev:translation": "powershell -NoProfile -File scripts/start-translator.ps1"
   },
   "keywords": [],
   "author": "",

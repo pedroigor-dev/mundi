@@ -12,3 +12,6 @@ AGENTS.md
 CLAUDE.md
 tmp/
 output/
+.venv-translation/
+translation/models/
+__pycache__/
