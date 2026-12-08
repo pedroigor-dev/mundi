@@ -71,6 +71,7 @@ public class SearchService {
             return new SearchResult(List.of(), List.of("Ainda não há fontes configuradas para essa matéria."), 0, Instant.now());
         }
         var exercises = new LinkedHashMap<String, SearchResult.Exercise>();
+        List<String> coverageWarnings = new ArrayList<>();
         int visited = 0;
         for (var source : sources) {
             try {
@@ -112,11 +113,14 @@ public class SearchService {
                     }
                 }
                 if (candidates.isEmpty()) {
-                    warnings.add("Nenhuma página relacionada ao assunto foi encontrada no índice de " + source.name() + ".");
+                    coverageWarnings.add("Nenhuma página relacionada ao assunto foi encontrada no índice de " + source.name() + ".");
                 }
             } catch (IOException exception) {
                 report(source, exception, warnings);
             }
+        }
+        if (exercises.isEmpty()) {
+            warnings.addAll(coverageWarnings);
         }
         LOG.info("Search completed: sources={}, pages={}, exercises={}, warnings={}",
                 sources.size(), visited, exercises.size(), warnings.size());

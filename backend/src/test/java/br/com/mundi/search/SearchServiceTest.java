@@ -155,6 +155,21 @@ class SearchServiceTest {
     }
 
     @Test
+    void emptyIndexDoesNotReportNoResultsWhenAnotherIndexHasQuestions() throws Exception {
+        var second = new Source("Fixture", "example.com", "https://example.com/second", "Matemática",
+                "article", "h2", ".answer", "1", null, null, List.of());
+        when(catalog.all()).thenReturn(List.of(source, second));
+        when(fetcher.fetch(URI.create(source.indexUrl()), source)).thenReturn(Jsoup.parse("<p>No links</p>"));
+        when(fetcher.fetch(URI.create(second.indexUrl()), second)).thenReturn(Jsoup.parse(
+                "<a href='/exercicios-fracoes'>Frações</a>", second.indexUrl()));
+        when(fetcher.fetch(URI.create("https://example.com/exercicios-fracoes"), second)).thenReturn(Jsoup.parse(
+                "<article><h2>Questão 1</h2><p>Calcule a metade de vinte e justifique sua resposta.</p></article>"));
+        var response = service.search(new SearchRequest("Matemática", "frações"));
+        assertThat(response.items()).hasSize(1);
+        assertThat(response.warnings()).isEmpty();
+    }
+
+    @Test
     void unsupportedSubjectDoesNotAccessNetwork() {
         when(catalog.all()).thenReturn(List.of(source));
         assertThat(service.search(new SearchRequest("Química", "átomos")).warnings()).isNotEmpty();

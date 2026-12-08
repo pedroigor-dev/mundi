@@ -9,7 +9,7 @@ import Logo from './Logo';
 import { searchExercises, SearchResponse } from '../lib/search-api';
 import { downloadExam } from '../lib/exam-api';
 
-type Result = SearchResponse & { subject: string; term: string };
+type Result = SearchResponse & { subject: string; term: string; initialCount: number };
 type Phase = 'idle' | 'searching' | 'leaving';
 
 export default function Home() {
@@ -75,7 +75,7 @@ export default function Home() {
     try {
       const response = await searchExercises(subjectValue.trim(), termValue.trim(), controller.signal);
       if (controller.signal.aborted) return;
-      const next = { ...response, subject: subjectValue.trim(), term: termValue.trim() };
+      const next = { ...response, subject: subjectValue.trim(), term: termValue.trim(), initialCount: response.items.length };
       setPhase('leaving');
       later(() => { setResult(next); setPhase('idle'); setEdge(false); }, 450);
     } catch (cause) {
@@ -168,11 +168,13 @@ export default function Home() {
           </div>
 
           {!found && <div className="empty">
-            <p>Nenhum exercício encontrado nas fontes consultadas. Tente outro assunto ou uma matéria disponível.</p>
+            <p>{result.initialCount > 0
+              ? 'Você removeu todos os exercícios desta lista. Faça uma nova busca para selecionar outras questões.'
+              : 'Nenhum exercício encontrado nos índices consultados. A busca ainda não cobre toda a internet. Confira os avisos abaixo ou tente outro assunto.'}</p>
             <div className="chips">{subjects.map(subject => <button type="button" disabled={busy} key={subject} onClick={() => { setSubjectInput(subject); reset(); }}>{subject}</button>)}</div>
           </div>}
-          <p className="crawl-status">{result.pagesVisited} páginas consultadas · Confira os enunciados antes de usar em aula.</p>
-          {result.warnings.length > 0 && <details className="crawl-warnings"><summary>Avisos da busca ({result.warnings.length})</summary><ul>{result.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul></details>}
+          <p className="crawl-status">{result.pagesVisited} {result.pagesVisited === 1 ? 'página consultada' : 'páginas consultadas'} · Confira os enunciados antes de usar em aula.</p>
+          {result.warnings.length > 0 && <details className="crawl-warnings" open><summary>Avisos da busca ({result.warnings.length})</summary><ul>{result.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul></details>}
 
           {found && <ol ref={listRef} className={scrolls ? 'list scroll' : 'list'}>{result.items.map((item, index) => <li key={item.id} style={{ animationDelay: `${index * 60}ms` }}>
             <span className="num">{String(index + 1).padStart(2, '0')}</span>
