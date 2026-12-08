@@ -49,6 +49,9 @@ public final class TextSearch {
     }
 
     private static String singular(String word) {
+        if (word.equals("matrizes")) return "matriz";
+        if (word.equals("vetores")) return "vetor";
+        if (word.equals("variaveis")) return "variavel";
         if (word.length() > 4 && word.endsWith("oes")) {
             return word.substring(0, word.length() - 3) + "ao";
         }

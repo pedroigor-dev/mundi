@@ -11,6 +11,19 @@ class GenericExerciseExtractorTest {
     private final Source source = new Source("example.org", "example.org", "https://example.org/questions",
             "Programação", "body", "h2,p", "script", "generic-pt-v1", null, null, List.of());
 
+    @Test void extractsNumberedQuizHeadingsAndOptionsInListItems() {
+        var page = Jsoup.parse("""
+                <html lang='pt-BR'><body><ol>
+                <li><h2>1. O que é uma referência?</h2><ul><li>Identificação de uma fonte.</li><li>Qualquer título.</li></ul></li>
+                <li><h2>2. As referências bibliográficas exigem:</h2><ul><li>Autor e título.</li><li>Somente a cor.</li></ul></li>
+                </ol></body></html>
+                """);
+        var items = extractor.extract(page, source, source.indexUrl());
+        assertThat(items).hasSize(2);
+        assertThat(items.getFirst().prompt()).contains("referência", "Identificação").doesNotContain("Quais dados");
+        assertThat(extractor.extract(Jsoup.parse("<h2>1. Introdução</h2><p>Informações sobre o assunto.</p><h2>2. Histórico</h2><p>Uma descrição.</p>"), source, source.indexUrl())).isEmpty();
+    }
+
     @Test
     void extractsNewSubjectPreservingCodeMathAndImagesWithoutAnswers() {
         var page = Jsoup.parse("""

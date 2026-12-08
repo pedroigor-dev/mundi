@@ -1,0 +1,20 @@
+[
+  {
+    "name": "funções de duas variáveis",
+    "aliases": ["cálculo de duas variáveis", "calculo duas variaveis", "funções de duas variáveis", "cálculo multivariável", "cálculo multivariado"],
+    "seeds": [{"url": "https://wwwp.fc.unesp.br/~edilaine/calc3_lista1.pdf", "title": "UNESP — Lista de exercícios de funções de várias variáveis"}]
+  },
+  {
+    "name": "matrizes e vetores",
+    "aliases": ["matriz e vetores", "matrizes e vetores", "vetores e matrizes"],
+    "seeds": [
+      {"url": "https://wp.ufpel.edu.br/nucleomatceng/files/2012/08/LISTA_03_VETORES_E_ALGEBRA_LINEAR.pdf", "title": "UFPel — Lista de matrizes, Vetores e Álgebra Linear"},
+      {"url": "https://wp.ufpel.edu.br/nucleomatceng/files/2012/07/Lista-de-Vetores.pdf", "title": "UFPel — Lista de Álgebra Linear e Geometria Analítica: Vetores"}
+    ]
+  },
+  {
+    "name": "normas ABNT",
+    "aliases": ["normas da ABNT", "normas ABNT", "ormas da ABNT"],
+    "seeds": [{"url": "https://pt.quizur.com/trivia/quiz-citacoes-da-abnt-V8QB", "title": "Quiz de citações e normas ABNT — revisão de trabalhos acadêmicos"}]
+  }
+]

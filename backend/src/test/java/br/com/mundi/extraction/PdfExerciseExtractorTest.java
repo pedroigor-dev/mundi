@@ -12,6 +12,28 @@ class PdfExerciseExtractorTest {
     private final PdfExerciseExtractor extractor = new PdfExerciseExtractor();
     private long deadline() { return System.nanoTime() + Duration.ofSeconds(30).toNanos(); }
 
+    @Test void extractsOpenUniversityProblemsAndStopsBeforeAnswers() throws Exception {
+        try (var doc = new PDDocument()) {
+            var page = new PDPage();
+            doc.addPage(page);
+            try (var stream = new PDPageContentStream(doc, page)) {
+                text(stream, 35, 720, "Lista de exercicios de algebra e calculo");
+                text(stream, 35, 690, "1. Determine o dominio da funcao f(x,y) = x² + y².");
+                text(stream, 35, 670, "a) Represente a regiao no plano cartesiano.");
+                text(stream, 35, 590, "2. Calcule o produto das matrizes A e B dadas abaixo.");
+                text(stream, 35, 570, "A = [1,2] e B = [3,4].");
+                text(stream, 35, 470, "Respostas:");
+                text(stream, 35, 450, "1. Determine com a resposta secreta que deve ficar fora.");
+            }
+            var bytes = new ByteArrayOutputStream();
+            doc.save(bytes);
+            var result = extractor.extract(bytes.toByteArray(), "https://example.org/list.pdf", "Lista", "", 1, deadline());
+            assertThat(result.items()).hasSize(2);
+            assertThat(result.items().getFirst().prompt()).contains("dominio").doesNotContain("matrizes");
+            assertThat(result.items().get(1).prompt()).contains("A = [1,2]").doesNotContain("Respostas", "secreta");
+        }
+    }
+
     static void text(PDPageContentStream stream, float x, float y, String value) throws IOException {
         stream.beginText(); stream.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 11);
         stream.newLineAtOffset(x, y); stream.showText(value); stream.endText();
@@ -122,7 +144,28 @@ class PdfExerciseExtractorTest {
             var bytes = new ByteArrayOutputStream(); doc.save(bytes);
             var result = extractor.extract(bytes.toByteArray(), "https://example.org/exam.pdf", "Exam", "", 1, deadline());
             assertThat(result.items()).hasSize(1);
-            assertThat(result.warnings()).anyMatch(w -> w.contains("cinco alternativas"));
+            assertThat(result.warnings()).anyMatch(w -> w.contains("alternativas incompletas"));
+        }
+    }
+
+    @Test void tallInlineFormulaBelongsToFollowingQuestionAndFourChoicesAreAccepted() throws Exception {
+        try (var doc = new PDDocument()) {
+            var page = new PDPage();
+            doc.addPage(page);
+            try (var stream = new PDPageContentStream(doc, page)) {
+                text(stream, 35, 720, "1. Calcule o valor da primeira expressao apresentada.");
+                text(stream, 35, 700, "a) Considere x = 2 para realizar o calculo.");
+                text(stream, 160, 640, "[1 2 3]");
+                text(stream, 35, 620, "2. Sejam as matrizes. Qual alternativa esta correta?");
+                text(stream, 160, 600, "[4 5 6]");
+                for (int i = 0; i < 4; i++) text(stream, 35, 570 - i * 16, (char) ('A' + i) + ") Alternativa " + i);
+            }
+            var bytes = new ByteArrayOutputStream();
+            doc.save(bytes);
+            var result = extractor.extract(bytes.toByteArray(), "https://example.org/list.pdf", "Lista", "", 1, deadline());
+            assertThat(result.items()).hasSize(2);
+            assertThat(result.items().getFirst().prompt()).doesNotContain("[1 2 3]");
+            assertThat(result.items().get(1).prompt()).contains("[1 2 3]", "[4 5 6]", "D) Alternativa 3");
         }
     }
 

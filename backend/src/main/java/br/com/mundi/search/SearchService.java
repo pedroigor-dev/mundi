@@ -65,7 +65,7 @@ public class SearchService {
         List<String> warnings = new ArrayList<>();
         long deadline = System.nanoTime() + java.time.Duration.ofSeconds(65).toNanos();
         var web = discovery == null ? new WebDiscovery.Result(List.of(), List.of(), List.of(), 0, "")
-                : discovery.discover(request, System.nanoTime() + java.time.Duration.ofSeconds(22).toNanos());
+                : discovery.discover(request, System.nanoTime() + java.time.Duration.ofSeconds(40).toNanos());
         warnings.addAll(web.warnings());
         var sources = catalog.all().stream()
                 .filter(source -> matchesSubject(source, request.subject()))

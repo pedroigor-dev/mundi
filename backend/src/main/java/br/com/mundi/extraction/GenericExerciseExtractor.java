@@ -25,13 +25,17 @@ public class GenericExerciseExtractor {
         // accidentally be joined to the preceding question.
         root.select(ANSWERS).forEach(node -> node.replaceWith(new Element("div").attr("data-answer-boundary", "true")));
         var result = new ArrayList<Exercise>();
+        long numberedHeadings = root.select("h2,h3,h4").stream()
+                .filter(node -> node.text().matches("^\\d{1,3}[.)]\\s+.{8,}")).count();
         for (var marker : root.select("h1,h2,h3,h4,p")) {
             String normalized = TextSearch.normalize(marker.text());
-            if (!normalized.matches("^(questao|exercicio)\\s+\\d+[\\s.:)–—-]?.*")) continue;
+            boolean numeric = numberedHeadings >= 2 && marker.is("h2,h3,h4")
+                    && normalized.matches("^\\d{1,3}[.)]\\s+.{8,}");
+            if (!numeric && !normalized.matches("^(questao|exercicio|pergunta)\\s+\\d+[\\s.:)–—-]?.*")) continue;
             if (marker.text().length() > 500) continue;
             var fragment = new Element("div");
             // A numbered paragraph can contain the question itself, unlike a short heading.
-            if (marker.text().length() > 30) {
+            if (numeric || marker.text().length() > 30) {
                 fragment.appendChild(marker.clone());
             }
             for (Element sibling = marker.nextElementSibling(); sibling != null; sibling = sibling.nextElementSibling()) {
@@ -45,7 +49,8 @@ public class GenericExerciseExtractor {
             if (prompt.length() < 30 || prompt.length() > 4000) continue;
             if (TextSearch.normalize(prompt).matches(".*\\b(resposta correta|solucao do exercicio|respostas do exercicio|gabarito)\\b.*")) continue;
             // Avoid treating link directories, answer-only pages and ordinary articles as exercises.
-            if (!(prompt.contains("?") || TextSearch.normalize(prompt).matches(
+            boolean structuredOptions = numeric && fragment.select("ul > li, ol > li").size() >= 2;
+            if (!(structuredOptions || prompt.contains("?") || TextSearch.normalize(prompt).matches(
                     ".*\\b(assinale|calcule|determine|escreva|crie|explique|identifique|resolva|considere|analise|qual|quais|faca|complete)\\b.*"))) continue;
             var content = ExerciseMarkup.clean(fragment, source, url);
             String id = UUID.nameUUIDFromBytes((url + content.html()).getBytes(StandardCharsets.UTF_8)).toString();

@@ -22,6 +22,8 @@ import org.springframework.stereotype.Component;
 public class PdfExerciseExtractor {
     public static final String VERSION = "pdf-crop-v1";
     private static final Pattern NUMBER = Pattern.compile("^(?:quest[aã]o\\s*)?(\\d{1,3})[.)º°:]?\\s*$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern INLINE_NUMBER = Pattern.compile("^(?:(?:quest[aã]o|exerc[ií]cio)\\s*)?(\\d{1,3})[.)]\\s+.{3,}$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern TASK = Pattern.compile("(?s).*\\b(calcule|calcular|determine|determinar|encontre|encontrar|seja|sejam|considere|descreva|escreva|escrever|represente|verifique|verificar|mostre|mostrar|prove|explique|qual|quais|dados|dado|resolva|organize|de um exemplo)\\b.*");
     private record Glyph(String text, float x, float y, float width, float height, boolean bold) { }
     private record Line(String text, float x, float y, float height, boolean bold) { }
     private record Segment(int page, float left, float right, float top, float bottom, List<Line> lines) { }
@@ -38,6 +40,7 @@ public class PdfExerciseExtractor {
             if (document.getNumberOfPages() > 60) throw new IOException("PDF excede 60 páginas. Use um caderno menor.");
             var segments = new ArrayList<Segment>();
             var markers = new ArrayList<Marker>();
+            Marker answerStart = null;
             var pageTexts = new ArrayList<PageText>();
             boolean columns = false;
             for (int page = 0; page < document.getNumberOfPages(); page++) {
@@ -67,9 +70,15 @@ public class PdfExerciseExtractor {
                             && line.height > 3 && !header(line.text)).toList();
                     int segment = segments.size();
                     segments.add(new Segment(page, x0 + 2, x1 - 1, 42, height - 38, body));
-                    for (var line : body) {
+                    for (int lineIndex = 0; lineIndex < body.size(); lineIndex++) {
+                        var line = body.get(lineIndex);
+                        if (answerStart != null) break;
+                        if (TextSearch.normalize(line.text).matches("^(respostas|resolucoes|solucoes|gabarito|referencias)(\\s.*|:)?$")) {
+                            answerStart = new Marker(segment, line.y - line.height - 3, -1);
+                            break;
+                        }
                         int number = marker(line, height, x0, x1);
-                        if (number > 0) markers.add(new Marker(segment, line.y - line.height - 3, number));
+                        if (number > 0) markers.add(new Marker(segment, questionTop(body, lineIndex), number));
                     }
                 }
             }
@@ -85,9 +94,10 @@ public class PdfExerciseExtractor {
                 checkTime(deadline);
                 var start = markers.get(i);
                 if (start.number < firstQuestion) continue;
-                var end = i + 1 < markers.size() ? markers.get(i + 1) : null;
+                var next = i + 1 < markers.size() ? markers.get(i + 1) : null;
+                var end = next == null ? answerStart : next;
                 // Broken numbering frequently indicates tables, page numbers or a new non-question section.
-                if (end != null && end.number != start.number + 1) {
+                if (next != null && next.number != start.number + 1) {
                     warnings.add("Alguns blocos com numeração ambígua foram omitidos. Confira o caderno original.");
                     continue;
                 }
@@ -107,13 +117,25 @@ public class PdfExerciseExtractor {
                     crops.add(new Segment(part.page, part.left, part.right, top, bottom, content));
                 }
                 String prompt = text.toString().strip();
-                if (prompt.length() < 80 || TextSearch.normalize(prompt).contains("gabarito")) continue;
-                // Only export complete objective questions. Shared passages and unusual numbering need review.
-                boolean complete = true;
+                if (prompt.length() < 30 || TextSearch.normalize(prompt).contains("gabarito")) continue;
+                // Objective questions may have two to five choices; gaps are never accepted.
+                int optionCount = 0;
+                boolean gap = false;
+                boolean seenMissing = false;
                 for (char option = 'A'; option <= 'E'; option++) {
-                    if (!Pattern.compile("(?m)^\\s*\\(?" + option + "(?:[).\\s]|$)").matcher(prompt).find()) complete = false;
+                    boolean present = Pattern.compile("(?m)^\\s*\\(?" + option + "(?:[).\\s]|$)").matcher(prompt).find();
+                    if (present) {
+                        optionCount++;
+                        if (seenMissing) gap = true;
+                    } else seenMissing = true;
                 }
-                if (!complete) { warnings.add("Questões sem cinco alternativas reconhecíveis foram omitidas para evitar recortes incompletos."); continue; }
+                boolean complete = optionCount >= 2 && !gap;
+                boolean hasOptions = Pattern.compile("(?m)^\\s*\\(?[A-E](?:[).]|[ \\t]+[^=+\\-\\s])").matcher(prompt).find();
+                boolean openQuestion = !hasOptions && TASK.matcher(TextSearch.normalize(prompt)).matches();
+                if (!complete && !openQuestion) {
+                    warnings.add("Questões com alternativas incompletas ou enunciado não reconhecido foram omitidas.");
+                    continue;
+                }
                 if (!topic.isBlank() && !TextSearch.matchesApproximately(prompt, topic)) continue;
                 var html = new StringBuilder("<p>Recorte da questão ").append(start.number)
                         .append(" do PDF original. Imagens, fórmulas e texto do recorte permanecem no idioma original.</p>");
@@ -153,6 +175,11 @@ public class PdfExerciseExtractor {
     private static int marker(Line line, float height, float left, float right) {
         if (line.y < 42 || line.y > height - 38 || line.x > left + (right - left) * .27) return -1;
         var match = NUMBER.matcher(line.text.strip());
+        var inline = INLINE_NUMBER.matcher(line.text.strip());
+        if (inline.matches() && (line.bold || TASK.matcher(TextSearch.normalize(line.text)).matches()
+                || line.text.matches("^\\d{1,3}[.)]\\s+\\p{Lu}.*"))) {
+            return Integer.parseInt(inline.group(1));
+        }
         if (!TextSearch.normalize(line.text).startsWith("questao") && !line.bold) return -1;
         return match.matches() ? Integer.parseInt(match.group(1)) : -1;
     }
@@ -161,6 +188,20 @@ public class PdfExerciseExtractor {
         String value = TextSearch.normalize(text);
         return value.equals("exame nacional do ensino medio") || value.matches("enem\\s*\\d{4}.*")
                 || value.equals("fgv conhecimento");
+    }
+
+    private static float questionTop(List<Line> lines, int index) {
+        var marker = lines.get(index);
+        float top = marker.y - marker.height - 3;
+        // Tall inline matrices can begin above the baseline of "4. Sejam ...".
+        // Include the immediately preceding, right-indented math rows in that question.
+        for (int i = index - 1; i >= 0; i--) {
+            var row = lines.get(i);
+            if (marker.y - row.y > 90 || row.x < marker.x + 30
+                    || TextSearch.normalize(row.text).matches(".*[a-z]{3,}.*")) break;
+            top = Math.min(top, row.y - row.height - 3);
+        }
+        return top;
     }
 
     private static void validateImages(org.apache.pdfbox.pdmodel.PDResources resources,

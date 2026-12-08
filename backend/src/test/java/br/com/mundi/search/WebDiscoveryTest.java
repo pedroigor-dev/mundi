@@ -45,8 +45,8 @@ class WebDiscoveryTest {
     @Test
     void retainsLinksWhenRobotsBlocksOrPageIsNotAQuestion() throws Exception {
         when(client.search(anyString())).thenReturn(new WebSearchClient.Results(List.of(
-                new WebSearchClient.Hit("https://example.org/blocked", "Blocked"),
-                new WebSearchClient.Hit("https://example.org/article", "Article")), "Mwmbl"));
+                new WebSearchClient.Hit("https://example.org/blocked", "Balanço patrimonial: exercícios"),
+                new WebSearchClient.Hit("https://example.org/article", "Balanço patrimonial: artigo")), "Mwmbl"));
         when(fetcher.fetch(eq(URI.create("https://example.org/blocked")), any())).thenThrow(new IOException("robots"));
         when(fetcher.fetch(eq(URI.create("https://example.org/article")), any())).thenReturn(Jsoup.parse("<p>A regular article.</p>"));
         var result = discovery.discover(request, deadline());
@@ -79,7 +79,7 @@ class WebDiscoveryTest {
     @Test
     void deadlineReturnsLinksWithoutCrawlingAndNeverSynthesizesQuestions() throws Exception {
         when(client.search(anyString())).thenReturn(new WebSearchClient.Results(List.of(
-                new WebSearchClient.Hit("https://example.org/", "Question snippet")), "Mwmbl"));
+                new WebSearchClient.Hit("https://example.org/", "Questões de balanço patrimonial")), "Mwmbl"));
         var result = discovery.discover(request, System.nanoTime() - 1);
         assertThat(result.items()).isEmpty();
         assertThat(result.pages().getFirst().status()).isEqualTo("link");
@@ -89,7 +89,7 @@ class WebDiscoveryTest {
     @Test
     void doesNotExtractOffTopicQuestionsReturnedByTheIndex() throws Exception {
         when(client.search(anyString())).thenReturn(new WebSearchClient.Results(List.of(
-                new WebSearchClient.Hit("https://example.org/", "Exercícios")), "Mwmbl"));
+                new WebSearchClient.Hit("https://example.org/", "Exercícios de balanço patrimonial")), "Mwmbl"));
         when(fetcher.fetch(any(), any())).thenReturn(Jsoup.parse("<h2>Questão 1</h2><p>Calcule a área do triângulo mostrado na figura.</p>"));
         var result = discovery.discover(request, deadline());
         assertThat(result.items()).isEmpty();
@@ -122,5 +122,40 @@ class WebDiscoveryTest {
         assertThat(result.pages().getFirst().status()).isEqualTo("extracted");
         assertThat(result.warnings()).contains("Revisar recorte");
         verify(fetcher, never()).fetch(any(), any());
+    }
+
+    @Test void followsOneRelevantExerciseLinkFromAnUnfamiliarIndex() throws Exception {
+        when(catalog.all()).thenReturn(List.of());
+        when(client.search(anyString())).thenReturn(new WebSearchClient.Results(List.of(
+                new WebSearchClient.Hit("https://example.org/course", "Balanço patrimonial")), "Mwmbl"));
+        when(fetcher.fetch(eq(URI.create("https://example.org/course")), any())).thenReturn(Jsoup.parse(
+                "<h1>Balanço patrimonial</h1><a href='/exercicios-balanco-patrimonial'>Exercícios de balanço patrimonial</a>", "https://example.org/course"));
+        when(fetcher.fetch(eq(URI.create("https://example.org/exercicios-balanco-patrimonial")), any())).thenReturn(Jsoup.parse(
+                "<h2>Questão 1</h2><p>Explique a diferença entre ativo e passivo no balanço patrimonial.</p>"));
+        var result = discovery.discover(request, deadline());
+        assertThat(result.items()).hasSize(1);
+        assertThat(result.visited()).isEqualTo(2);
+        assertThat(result.items().getFirst().sourceUrl()).endsWith("/exercicios-balanco-patrimonial");
+    }
+
+    @Test void excludesResultsThatMatchOnlyTheWordExercises() throws Exception {
+        when(client.search(anyString())).thenReturn(new WebSearchClient.Results(List.of(
+                new WebSearchClient.Hit("https://example.org/calculo", "Lista de exercícios de cálculo")), "Mwmbl"));
+        var result = discovery.discover(request, deadline());
+        assertThat(result.pages()).isEmpty();
+        verifyNoInteractions(fetcher);
+    }
+
+    @Test void knownListsStillWorkWhenTheSearchIndexFailsWithoutChangingUnknownSubjects() throws Exception {
+        var pdf = mock(br.com.mundi.extraction.PdfExerciseExtractor.class);
+        var engine = new WebDiscovery(client, fetcher, policy, catalog, extractor, new GenericExerciseExtractor(), pdf);
+        when(catalog.all()).thenReturn(List.of());
+        when(client.search(anyString())).thenThrow(new IOException("offline"));
+        when(fetcher.fetchPdf(any())).thenReturn(new byte[]{1});
+        when(pdf.extract(any(), anyString(), anyString(), eq(""), anyInt(), anyLong()))
+                .thenReturn(new br.com.mundi.extraction.PdfExerciseExtractor.Result(List.of(), List.of()));
+        var result = engine.discover(new SearchRequest("Cálculo II", "Calculo de duas variaveis"), deadline());
+        assertThat(result.pages()).extracting(WebDiscovery.Page::url).contains("https://wwwp.fc.unesp.br/~edilaine/calc3_lista1.pdf");
+        verify(pdf).extract(any(), anyString(), anyString(), eq(""), anyInt(), anyLong());
     }
 }

@@ -52,9 +52,16 @@ public class WebDiscovery {
         var warnings = new ArrayList<String>();
         int visited = 0;
         String provider = "";
+        var plan = DiscoveryHints.plan(request);
+        var effective = new SearchRequest(request.subject(), plan.topic());
+        var seedUrls = plan.seeds().stream().map(DiscoveryHints.Seed::url).collect(java.util.stream.Collectors.toSet());
+        if (!TextSearch.normalize(plan.topic()).equals(TextSearch.normalize(request.topic())))
+            warnings.add("Assunto interpretado como " + plan.topic() + ". Confira se corresponde ao que você pediu.");
+        if (!plan.seeds().isEmpty())
+            warnings.add("A busca inclui listas públicas de referência para este assunto, além do índice da web.");
         try {
-            String query = "exercícios " + request.topic() +
-                    (TextSearch.matches(request.topic(), request.subject()) ? "" : " " + request.subject());
+            var queries = SearchQueries.forRequest(effective);
+            String query = queries.getFirst();
             WebSearchClient.Results found;
             try {
                 found = client.search(query);
@@ -64,26 +71,35 @@ public class WebDiscovery {
             }
             provider = found.provider();
             var candidates = new LinkedHashMap<String, WebSearchClient.Hit>();
+            plan.seeds().forEach(seed -> candidates.put(seed.url(), new WebSearchClient.Hit(seed.url(), seed.title())));
             if (TextSearch.matches(request.subject(), "matematica")
                     && TextSearch.matches(request.topic(), "enem 2024")) {
                 candidates.put(ENEM_2024, new WebSearchClient.Hit(ENEM_2024, "INEP — ENEM 2024, segundo dia, caderno azul"));
             }
             found.hits().forEach(hit -> candidates.putIfAbsent(hit.url(), hit));
-            if (!candidates.containsKey(ENEM_2024) && !found.provider().isBlank()
-                    && candidates.values().stream().filter(this::exerciseHint).count() < 2 && !query.equals("exercícios " + request.topic())
-                    && System.nanoTime() < deadline) {
+            for (String alternative : queries.subList(1, queries.size())) {
+                if (!seedUrls.isEmpty() || candidates.containsKey(ENEM_2024) || found.provider().isBlank()
+                        || candidates.values().stream().filter(hit -> exerciseHint(hit)
+                        && TextSearch.matchesApproximately(hit.title() + " " + hit.url(), effective.topic())).count() >= 2
+                        || System.nanoTime() >= deadline) break;
                 try {
-                    var broader = client.search("exercícios " + request.topic());
+                    var broader = client.search(alternative);
                     int previous = candidates.size();
                     broader.hits().forEach(hit -> candidates.putIfAbsent(hit.url(), hit));
                     if (candidates.size() > previous) warnings.add("A busca na web foi ampliada pelo assunto. Confira se as páginas correspondem à matéria desejada.");
                 } catch (IOException exception) {
                     warnings.add("Não foi possível ampliar a consulta; os resultados da primeira busca foram preservados.");
+                    break;
                 }
             }
             int attempted = 0;
             var ranked = candidates.values().stream().filter(hit -> !irrelevantUrl(hit.url()))
-                    .sorted(java.util.Comparator.comparingInt(hit -> exerciseHint(hit) ? 0 : 1)).limit(8).toList();
+                    .filter(hit -> seedUrls.contains(hit.url()) || hit.url().equals(ENEM_2024)
+                            || TextSearch.tokens(effective.topic()).stream().anyMatch(word ->
+                            TextSearch.matchesApproximately(hit.title() + " " + hit.url(), word)))
+                    .sorted(java.util.Comparator.comparingInt((WebSearchClient.Hit hit) ->
+                            seedUrls.contains(hit.url()) ? -100 : -rank(hit, effective.topic())))
+                    .limit(8).toList();
             for (var hit : ranked) {
                 URI uri = URI.create(hit.url());
                 try {
@@ -91,7 +107,7 @@ public class WebDiscovery {
                     policy.verify(uri, uri.getHost());
                 } catch (IOException exception) { continue; }
                 String status = "link";
-                if (System.nanoTime() < deadline && attempted < 4 && items.size() < 15) {
+                if (System.nanoTime() < deadline && attempted < 4 && items.size() < 20) {
                     attempted++;
                     Source source = catalog.all().stream().filter(entry -> entry.host().equals(uri.getHost()))
                             .findFirst().orElseGet(() -> new Source(uri.getHost(), uri.getHost(), uri.toString(),
@@ -99,32 +115,49 @@ public class WebDiscovery {
                                     "generic-pt-v1", null, null, List.of()));
                     try {
                         if (uri.getPath().toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")) {
-                            var extracted = extractPdf(uri, hit.title(), request, deadline, warnings);
+                            var extracted = extractPdf(uri, hit.title(), effective, deadline, warnings, seedUrls.contains(uri.toString()));
                             visited++;
-                            extracted.forEach(item -> items.putIfAbsent(item.contentHtml(), item));
+                            extracted.stream().limit(seedUrls.size() > 1 ? 10 : 20)
+                                    .forEach(item -> items.putIfAbsent(item.contentHtml(), item));
                             pages.add(new Page(uri.toString(), hit.title(), extracted.isEmpty() ? "unrecognized" : "extracted"));
                             continue;
                         }
                         var page = fetcher.fetch(uri, source);
                         visited++;
-                        var extracted = !TextSearch.matchesApproximately(page.title() + " " + page.body().text(), request.topic())
+                        var extracted = !TextSearch.matchesApproximately(page.title() + " " + page.body().text(), effective.topic())
                                 ? List.<SearchResult.Exercise>of() : source.version().equals("generic-pt-v1")
                                 ? generic.extract(page, source, uri.toString())
                                 : extractor.extract(page, source, uri.toString());
                         for (var item : extracted) items.putIfAbsent(item.contentHtml(), item);
                         status = extracted.isEmpty() ? "unrecognized" : "extracted";
                         if (extracted.isEmpty() && attempted < 4 && System.nanoTime() < deadline
-                                && TextSearch.matchesApproximately(page.title() + " " + page.body().text(), request.topic())) {
+                                && TextSearch.matchesApproximately(page.title() + " " + page.body().text(), effective.topic())) {
                             for (var link : page.select("a[href]")) {
                                 String target = link.absUrl("href");
-                                if (!target.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")
-                                        || TextSearch.normalize(link.text() + " " + target).contains("gabarito")) continue;
+                                String label = TextSearch.normalize(link.text() + " " + target);
+                                boolean isPdf = target.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf");
+                                if (label.matches(".*(gabarito|resoluc|soluc).*")
+                                        || (!isPdf && !(exerciseHint(new WebSearchClient.Hit(target, link.text()))
+                                        && TextSearch.matchesApproximately(label, effective.topic())))) continue;
+                                URI child;
+                                try { child = WebSearchClient.normalizeUrl(target); }
+                                catch (IllegalArgumentException invalid) { continue; }
+                                if (child.equals(uri)) continue;
                                 attempted++;
-                                var pdfUri = URI.create(target);
-                                var pdfItems = extractPdf(pdfUri, link.text(), request, deadline, warnings);
+                                List<SearchResult.Exercise> childItems;
+                                if (isPdf) {
+                                    childItems = extractPdf(child, link.text(), effective, deadline, warnings, false);
+                                } else {
+                                    var childSource = new Source(child.getHost(), child.getHost(), child.toString(),
+                                            request.subject(), "body", "h1,h2,h3,h4,p", "script,style,nav,footer,aside",
+                                            "generic-pt-v1", null, null, List.of());
+                                    var childPage = fetcher.fetch(child, childSource);
+                                    childItems = TextSearch.matchesApproximately(childPage.title() + " " + childPage.body().text(), effective.topic())
+                                            ? generic.extract(childPage, childSource, child.toString()) : List.of();
+                                }
                                 visited++;
-                                pdfItems.forEach(item -> items.putIfAbsent(item.contentHtml(), item));
-                                pages.add(new Page(target, link.text(), pdfItems.isEmpty() ? "unrecognized" : "extracted"));
+                                childItems.forEach(item -> items.putIfAbsent(item.contentHtml(), item));
+                                pages.add(new Page(child.toString(), link.text(), childItems.isEmpty() ? "unrecognized" : "extracted"));
                                 break;
                             }
                         }
@@ -140,16 +173,17 @@ public class WebDiscovery {
         } catch (IllegalArgumentException exception) {
             warnings.add("A busca na web está indisponível ou atingiu seu limite de consultas. O catálogo continua disponível; tente novamente mais tarde.");
         }
-        return new Result(items.values().stream().limit(15).toList(), List.copyOf(pages),
+        return new Result(items.values().stream().limit(20).toList(), List.copyOf(pages),
                 List.copyOf(warnings), visited, provider);
     }
 
     private List<SearchResult.Exercise> extractPdf(URI uri, String title, SearchRequest request,
-                                                  long deadline, List<String> warnings) throws IOException {
+                                                  long deadline, List<String> warnings, boolean reviewedList) throws IOException {
         policy.verify(uri, uri.getHost());
         boolean seededExam = uri.toString().equals(ENEM_2024) && TextSearch.matches(request.subject(), "matematica");
         String topic = TextSearch.normalize(request.topic());
         if (seededExam) topic = topic.replaceAll("\\benem\\b|\\b2024\\b", "").strip();
+        if (reviewedList) topic = ""; // Exact-topic reviewed lists need not repeat their chapter title in every problem.
         int first = seededExam ? 136 : 1;
         var result = pdf.extract(fetcher.fetchPdf(uri), uri.toString(), title, topic, first, deadline);
         warnings.addAll(result.warnings());
@@ -159,6 +193,15 @@ public class WebDiscovery {
     private boolean exerciseHint(WebSearchClient.Hit hit) {
         String text = TextSearch.normalize(hit.title() + " " + hit.url());
         return text.matches(".*(exercic|exercise|questoes|questao|quiz|pratica|practice|problem.set|\\.pdf|prova).*");
+    }
+
+    private int rank(WebSearchClient.Hit hit, String topic) {
+        int score = exerciseHint(hit) ? 2 : 0;
+        String description = hit.title() + " " + hit.url();
+        for (String word : TextSearch.tokens(topic)) {
+            if (TextSearch.matchesApproximately(description, word)) score += 10;
+        }
+        return score;
     }
 
     private boolean irrelevantUrl(String url) {
