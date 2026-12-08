@@ -149,5 +149,35 @@ com 21 imagens de recortes, questão 20 e referências. O número de recortes po
 de questões quando há continuação em outra coluna. Esse teste usa o frontend e o backend reais.
 
 Repetição das duas amostras: `python scripts/verify-pdf-import.py` com os servidores ativos
-e `pypdf` instalado. A extração atual exige texto selecionável e alternativas A–E; não inclui
+e `pypdf` instalado. Nessa rodada, a extração exigia texto selecionável e alternativas A–E; não inclui
 OCR, tradução do interior dos recortes ou garantia de cobertura de todo formato de prova.
+
+## Descoberta genérica e listas abertas — 08/12/2026
+
+- 178 testes Java passaram. Nenhuma alteração no frontend nesta rodada.
+- Consultas são geradas para qualquer matéria/assunto, sem exigir cadastro no catálogo. As variantes procuram exercícios, questões e listas PDF.
+- Testes controlados verificam matéria desconhecida, resultados sem correspondência ao assunto, falha parcial do provedor e descoberta de uma lista HTML por um link da página inicial.
+- Extração genérica reconhece quizzes numerados com alternativas estruturadas e listas PDF de questões abertas. Testes cobrem exclusão de respostas, alternativas incompletas e fórmulas altas que começam acima da linha do enunciado.
+
+| Busca real | Questões extraídas | PDF da amostra |
+| --- | ---: | ---: |
+| Matemática / Calculo de duas variaveis | 9 | 3 páginas |
+| Matemática / Matriz e vetores | 20 | 3 páginas |
+| Redação / normas da ABNT | 5 | 3 páginas |
+| Contabilidade / balanço patrimonial | 0 | Não gerado |
+| Enfermagem / sistema cardiovascular | 0 | Não gerado |
+
+Os três primeiros casos usam também pontos de partida públicos revisados em `discovery-hints.json`.
+Eles demonstram extração real e exportação, mas **não comprovam descoberta automática de qualquer assunto**.
+Os dois últimos expõem a cobertura insuficiente do índice gratuito Mwmbl. Resultados que só
+coincidem com a palavra “exercícios”, sem coincidir com o assunto, agora são descartados.
+
+Os PDFs das três amostras foram renderizados e inspecionados; a inspeção levou à correção
+de um recorte que incluía o início da matriz da questão seguinte. Imagens e fórmulas são
+recortes do original e precisam de revisão. Não foi executado OCR nem inventado conteúdo
+para preencher buscas vazias.
+
+Repetição: `python scripts/verify-broad-topics.py`, com os servidores ativos e `pypdf` instalado.
+As amostras usam as três primeiras questões; os resultados ficam em diretórios ignorados pelo Git.
+A disponibilidade das fontes externas pode mudar. Uma busca sem resultados continua sendo
+possível, mesmo para assuntos aceitos pelo formulário.
