@@ -47,15 +47,21 @@ def post(route, data):
     base_url = os.environ.get("MUNDI_TEST_URL", "http://127.0.0.1:3000").rstrip("/")
     request = Request(base_url + route,
                       data=json.dumps(data).encode(), headers={"Content-Type": "application/json"})
-    with urlopen(request, timeout=110) as response:
+    # Free hosting may first need to wake the backend and its dependencies.
+    with urlopen(request, timeout=float(os.environ.get("MUNDI_TEST_TIMEOUT", "330"))) as response:
         return response.read()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", choices=["provider", "pdf-window", "essay", "beta"], default="provider")
+    parser.add_argument("--case", help="Run only one named case from the selected suite")
     args = parser.parse_args()
     cases = {"pdf-window": PDF_WINDOW_CASES, "essay": ESSAY_CASES, "beta": BETA_CASES}.get(args.suite, CASES)
+    if args.case:
+        cases = [case for case in cases if case[0] == args.case]
+        if not cases:
+            parser.error("Unknown case for the selected suite")
     artifacts = Path(f"output/pdf/{args.suite}-verification")
     artifacts.mkdir(parents=True, exist_ok=True)
     records = []

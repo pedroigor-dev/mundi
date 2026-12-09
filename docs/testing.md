@@ -360,3 +360,36 @@ deploy público, disponibilidade em outro IP ou adequação a uma hospedagem de 
   `status=UP`, sem exigir apenas `application/json`; há teste de regressão.
 - Estes resultados são locais. Os resultados do endereço público são registrados
   separadamente após a conclusão do deploy.
+
+
+### Resultado público no Render
+
+Endereço: https://mundi-pedroigor-web.onrender.com/ (08/12/2026).
+Todos os quatro serviços publicados no plano Free, sem cartão. Healthchecks 200;
+endpoints internos sem chave 401. Interface aberta no navegador e menus PT-BR/EN-US
+conferidos. API/buscador em `a0ce2ff`, interface/tradutor em `4480fb1`.
+
+| Caso | Questões | PDF | Resultado |
+| --- | ---: | --- | --- |
+| Python / listas | 15 | 3 selecionadas, 2 páginas | Passou |
+| Direito / direitos fundamentais | 15 | 3 selecionadas, 3 páginas | Passou |
+| Redação / Meio ambiente e sustentabilidade | 1 | 3 páginas | Passou |
+| Cálculo / Calculo de Várias Variavéis | 0 | Não gerado | Falhou |
+| Python / temperaturas mensais, tradução EN | 1 | 2 páginas | Passou |
+
+Cálculo teve 503 durante uma atualização e, repetido depois, retornou zero com fallback
+Mwmbl. Logs confirmaram CAPTCHA no DuckDuckGo e 429 no Brave; nenhum foi contornado.
+Bing, Brave e DuckDuckGo foram mantidos como motores alternativos, com aviso quando um
+falha. A importação direta do PDF de cálculo do IFSC também retornou 422 na hospedagem.
+A execução local com 512 MiB passou nesse assunto; isso não garante acesso a partir do
+IP público. **A suíte pública não passou integralmente.**
+
+As primeiras páginas de PDFs públicos de Direito, redação e Python traduzido foram
+renderizadas e inspecionadas. A tradução de consulta `Science / solar system` retornou
+`Ciências / Sistema solar`. Traduções podem ser recusadas quando mudam quantidades;
+recortes de PDFs continuam no idioma original. Não houve publicação de resultados
+inventados para substituir falhas de coleta.
+
+Para repetir apenas um caso sem refazer toda a suíte:
+`python scripts/verify-search-provider.py --suite beta --case calculo`.
+`MUNDI_TEST_TIMEOUT` permite configurar a espera por inicialização gratuita (padrão 330s).

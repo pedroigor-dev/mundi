@@ -4,7 +4,13 @@ Java 21 · Spring Boot · Next.js · TypeScript
 
 **Da busca à lista de exercícios, com a origem de cada questão.**
 
-O professor informa matéria e assunto. O Mundi consulta a web pelo SearXNG local (sem chave ou assinatura, usando DuckDuckGo), complementa com índices educacionais configurados, coleta páginas relacionadas e apresenta exercícios para revisão, remoção e download de um caderno PDF em A4, com imagens e fórmulas incorporadas. Mwmbl serve de alternativa quando o buscador local falha; Brave continua opcional. O botão PT-BR / EN-US traduz menus, questões e o PDF, com inferência local. O visual usa Three.js com dithering e transições que acompanham a busca real.
+[Abrir o beta público](https://mundi-pedroigor-web.onrender.com/)
+
+Hospedado no Render Free, sem cartão. O primeiro acesso após inatividade pode demorar
+alguns minutos. Os motores de busca podem limitar o IP da hospedagem; resultados vazios
+ou parciais continuam possíveis. Consulte os [limites de operação](docs/deployment.md).
+
+O professor informa matéria e assunto. O Mundi consulta a web pelo SearXNG (DuckDuckGo local; múltiplos motores na hospedagem, sem assinatura de API), complementa com índices educacionais configurados, coleta páginas relacionadas e apresenta exercícios para revisão, remoção e download de um caderno PDF em A4, com imagens e fórmulas incorporadas. Mwmbl serve de alternativa quando o buscador local falha; A API Brave continua opcional. O botão PT-BR / EN-US traduz menus, questões e o PDF, com inferência local. O visual usa Three.js com dithering e transições que acompanham a busca real.
 
 Remake de um projeto pessoal de 2024, inspirado na ferramenta apresentada por [Clewerton Roque](https://www.linkedin.com/feed/update/urn:li:activity:6932708849091006464/).
 
@@ -12,7 +18,7 @@ Remake de um projeto pessoal de 2024, inspirado na ferramenta apresentada por [C
 
 | Interface | Backend | Qualidade |
 | --- | --- | --- |
-| Next.js · React · TypeScript · Three.js | Java 21 · Spring Boot 4.2 · jsoup · PDFBox · crawler-commons · Caffeine · OpenHTMLToPDF | JUnit · Mockito · MockMvc · GitHub Actions |
+| Next.js · React · TypeScript · Three.js | Java 21 · Spring Boot 4.2 · jsoup · PDFBox · crawler-commons · Caffeine · OpenHTMLToPDF | JUnit · Mockito · MockMvc · Node Test · unittest |
 
 ## Fluxo
 
@@ -20,7 +26,7 @@ Remake de um projeto pessoal de 2024, inspirado na ferramenta apresentada por [C
 flowchart LR
     A[Professor: matéria e assunto] --> B[Next.js / React]
     B --> C[API Spring Boot]
-    C --> W[Busca web: SearXNG local / Brave opcional]
+    C --> W[Busca web: SearXNG / API Brave opcional]
     W -. indisponível .-> R[Mwmbl com aviso de cobertura reduzida]
     R --> E
     W --> E
@@ -147,7 +153,7 @@ A exportação foi validada ponta a ponta pelo navegador: busca de frações, do
 
 A configuração de GitHub Actions está pronta em [verify.yml.example](docs/ci/verify.yml.example). Para ativá-la, copie para `.github/workflows/verify.yml` usando uma credencial autorizada a modificar workflows. Ela executa testes Java e build frontend em cada push e pull request. A automação ainda não está ativa.
 
-Consulte a [matriz de testes e os resultados da auditoria](docs/testing.md): 213 testes Java na versão atual; oito testes do proxy de produção e quatro testes Python de tradução e 55 cenários HTTP da auditoria anterior, mais buscas ampliadas e verificações de tradução descritas na matriz. O teste real opcional pode ser repetido com `python scripts/verify-live.py`. Para validar extração e PDFs de Python, listas e Direito Constitucional pelo proxy Next.js, use `python scripts/verify-python-law.py` (requer `pypdf`). As regressões de cálculo, matrizes/vetores e ABNT podem ser repetidas com `python scripts/verify-broad-topics.py`; esses casos não representam cobertura universal da web.
+Consulte a [matriz de testes e os resultados da auditoria](docs/testing.md): 215 testes Java na versão atual; 11 testes do proxy de produção, cinco testes Python de tradução, um teste de autenticação do buscador e 55 cenários HTTP da auditoria anterior, mais buscas ampliadas e verificações de tradução descritas na matriz. O teste real opcional pode ser repetido com `python scripts/verify-live.py`. Para validar extração e PDFs de Python, listas e Direito Constitucional pelo proxy Next.js, use `python scripts/verify-python-law.py` (requer `pypdf`). As regressões de cálculo, matrizes/vetores e ABNT podem ser repetidas com `python scripts/verify-broad-topics.py`; esses casos não representam cobertura universal da web.
 
 ## Para estudar e evoluir
 

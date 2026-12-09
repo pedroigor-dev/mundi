@@ -36,8 +36,26 @@ constante nem uma garantia de capacidade sob carga. Compile uma imagem por vez.
 
 Restrição definida: **sem custo e sem cartão**. O `render.yaml` cria quatro serviços
 `plan: free`, sem banco, disco persistente ou autoscaling. A conta Render já foi acessada;
-a publicação só estará confirmada após verificar os quatro serviços e uma busca com PDF
-no endereço público.
+a publicação foi confirmada em 08/12/2026, com os quatro serviços Free e HTTPS.
+
+**Beta público:** https://mundi-pedroigor-web.onrender.com/
+
+O fluxo público gerou 15 questões de Python, 15 de Direito e uma proposta de redação,
+com PDFs. Tradução de consulta e questão de Python, PDF em inglês e troca de idioma
+na interface foram verificados. Cálculo de várias variáveis **não passou** no ambiente
+público: o índice alternativo retornou páginas, mas nenhuma questão extraída. Os logs
+registraram CAPTCHA no DuckDuckGo e limitação de requisições no Brave. Foram mantidos
+Bing, Brave e DuckDuckGo no buscador da hospedagem para redundância; isso não elimina
+bloqueios nem garante cobertura. Não considerar esse beta um serviço estável.
+
+Versões publicadas: interface/tradutor `4480fb1`; API/buscador `a0ce2ff`.
+Blueprint: `exs-dccbg3uq1p3s73fj2o1g`. Os endereços abaixo foram conferidos:
+
+- API: `https://mundi-pedroigor-api.onrender.com`
+- Busca: `https://mundi-pedroigor-search.onrender.com`
+- Tradução: `https://mundi-pedroigor-translator.onrender.com`
+
+As APIs internas exigem chave; abrir suas raízes no navegador pode retornar 401.
 
 No Render: New > Blueprint > repositório `pedroigor-dev/mundi` > branch `main`.
 Revise que os quatro serviços estão Free e que o total é zero. Não adicionar cartão nem
@@ -68,7 +86,7 @@ não uma garantia de disponibilidade. Scraping também depende da aceitação do
 - [Limites gratuitos do Render](https://render.com/docs/free)
 - [Docker no Render sem cartão](https://render.com/hosting/docker)
 
-## Antes de abrir à internet
+## Servidor próprio: antes de abrir o Compose à internet
 
 - Criar a conta e conferir que todos os serviços estão explicitamente na faixa gratuita.
 - Repetir build e verificações na arquitetura do servidor escolhido.
