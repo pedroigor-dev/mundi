@@ -303,3 +303,39 @@ com imagem ausente. Propostas em PDF ainda não são extraídas por essa modalid
 Repetição: `python scripts/verify-search-provider.py --suite essay`. Resultados e PDFs
 ficam em `output/pdf/essay-verification/`, ignorado pelo Git. A disponibilidade das fontes
 pode alterar resultados. Mais detalhes em [propostas de redação](essay-search.md).
+
+## Preparação do beta em containers — 08/12/2026
+
+- 213 testes Java passaram na rodada final, incluindo a autorização exata do endereço
+  interno do SearXNG. Um ensaio anterior falhou por falta de memória nativa no notebook;
+  a rodada final foi executada sem os serviços duplicados e com heap de 384 MB.
+- 8 testes do proxy Next passaram: leitura limitada em bytes sem Content-Length,
+  JSON inválido, 429/Retry-After, lista expirada, PDF, resposta inesperada, timeout,
+  ausência de configuração de produção e remoção de parâmetros das URLs do relato.
+- 4 testes Python de tradução passaram.
+- As três imagens Linux/AMD64 foram construídas e os quatro serviços iniciaram com
+  healthchecks saudáveis atrás do Nginx, em `127.0.0.1:3100`.
+- A validação real do gateway retornou 413 para corpos de 40 KB e 3 KB na busca,
+  400 para JSON inválido e 429 com Retry-After após uma rajada de solicitações.
+- A interface de produção foi aberta no navegador: busca Python retornou 15 exercícios,
+  lista de fontes, avisos, exportação e link para reportar problemas.
+
+| Consulta no pacote de produção | Extraídas | Selecionadas no PDF | Páginas |
+| --- | ---: | ---: | ---: |
+| Matemática / Calculo de Várias Variavéis | 5 | 3 | 3 |
+| Python / listas | 15 | 3 | 2 |
+| Direito / direitos fundamentais | 5 | 3 | 3 |
+| Redação / Meio ambiente e sustentabilidade | 1 | 1 | 3 |
+
+Os quatro casos usaram SearXNG e geraram PDFs. As primeiras páginas foram renderizadas
+e inspecionadas, incluindo as fórmulas de cálculo, recortes de Direito e textos de apoio
+de Redação. Uma questão de Python foi traduzida e exportada em inglês em um PDF de duas
+páginas, com a primeira conferida visualmente. Uma tentativa com outra questão foi
+recusada pelo tradutor com 422/503, preservando o original; a tradução não tem garantia
+de aceitação para todo texto. A consulta inglesa “Science / solar system” foi traduzida
+para “Ciências / Sistema solar”.
+
+Repetição: defina `MUNDI_TEST_URL=http://127.0.0.1:3100` e execute
+`python scripts/verify-search-provider.py --suite beta`. Artefatos em
+`output/pdf/beta-verification/`. Isso valida o pacote local de produção, não confirma
+deploy público, disponibilidade em outro IP ou adequação a uma hospedagem de 512 MB.

@@ -5,6 +5,7 @@ not replaced by mock questions. Run with all Mundi services, including SearXNG, 
 """
 import io
 import argparse
+import os
 import json
 import re
 import time
@@ -34,9 +35,17 @@ ESSAY_CASES = [
     ("inclusao-digital", "Redação", "Inclusão digital"),
 ]
 
+BETA_CASES = [
+    ("calculo", "Matemática", "Calculo de Várias Variavéis"),
+    ("python", "Python", "listas"),
+    ("direito", "Direito", "direitos fundamentais"),
+    ("meio-ambiente", "Redação", "Meio ambiente e sustentabilidade"),
+]
+
 
 def post(route, data):
-    request = Request("http://127.0.0.1:3000" + route,
+    base_url = os.environ.get("MUNDI_TEST_URL", "http://127.0.0.1:3000").rstrip("/")
+    request = Request(base_url + route,
                       data=json.dumps(data).encode(), headers={"Content-Type": "application/json"})
     with urlopen(request, timeout=110) as response:
         return response.read()
@@ -44,9 +53,9 @@ def post(route, data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--suite", choices=["provider", "pdf-window", "essay"], default="provider")
+    parser.add_argument("--suite", choices=["provider", "pdf-window", "essay", "beta"], default="provider")
     args = parser.parse_args()
-    cases = {"pdf-window": PDF_WINDOW_CASES, "essay": ESSAY_CASES}.get(args.suite, CASES)
+    cases = {"pdf-window": PDF_WINDOW_CASES, "essay": ESSAY_CASES, "beta": BETA_CASES}.get(args.suite, CASES)
     artifacts = Path(f"output/pdf/{args.suite}-verification")
     artifacts.mkdir(parents=True, exist_ok=True)
     records = []
