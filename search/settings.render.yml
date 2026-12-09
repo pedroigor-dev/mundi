@@ -1,0 +1,24 @@
+# Cloud IPs can receive different engine responses from residential connections.
+# Keep local settings independent; never attempt to bypass a CAPTCHA.
+use_default_settings:
+  engines:
+    keep_only:
+      - bing
+      - brave
+general:
+  instance_name: Mundi Search
+search:
+  default_lang: pt-BR
+  formats:
+    - json
+server:
+  limiter: false
+  public_instance: false
+outgoing:
+  request_timeout: 5.0
+  max_request_timeout: 8.0
+engines:
+  - name: bing
+    disabled: false
+  - name: brave
+    disabled: false
