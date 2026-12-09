@@ -70,6 +70,7 @@ public class WebDiscovery {
                 found = new WebSearchClient.Results(List.of(), "");
             }
             provider = found.provider();
+            warnings.addAll(found.warnings());
             var candidates = new LinkedHashMap<String, WebSearchClient.Hit>();
             plan.seeds().forEach(seed -> candidates.put(seed.url(), new WebSearchClient.Hit(seed.url(), seed.title())));
             if (TextSearch.matches(request.subject(), "matematica")
@@ -84,6 +85,8 @@ public class WebDiscovery {
                         || System.nanoTime() >= deadline) break;
                 try {
                     var broader = client.search(alternative);
+                    warnings.addAll(broader.warnings());
+                    if (!provider.equals(broader.provider())) provider = broader.provider();
                     int previous = candidates.size();
                     broader.hits().forEach(hit -> candidates.putIfAbsent(hit.url(), hit));
                     if (candidates.size() > previous) warnings.add("A busca na web foi ampliada pelo assunto. Confira se as páginas correspondem à matéria desejada.");

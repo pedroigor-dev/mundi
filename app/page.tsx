@@ -301,7 +301,7 @@ export default function Home() {
             </li>)}</ul>
           </details>}
           {result.searchProvider && <p className="search-attribution">{t.webProvider}{' '}
-            <a href={result.searchProvider === 'Mwmbl' ? 'https://mwmbl.org/' : 'https://search.brave.com/'} target="_blank" rel="noreferrer">{result.searchProvider}</a>
+            <a href={result.searchProvider === 'Mwmbl' ? 'https://mwmbl.org/' : result.searchProvider === 'SearXNG' ? 'https://docs.searxng.org/' : 'https://search.brave.com/'} target="_blank" rel="noreferrer">{result.searchProvider}</a>
             {result.searchProvider === 'Mwmbl' && <> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a></>}
           </p>}
 

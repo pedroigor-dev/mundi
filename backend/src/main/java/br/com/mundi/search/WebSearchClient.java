@@ -19,17 +19,33 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 public class WebSearchClient {
     public record Hit(String url, String title) { }
-    public record Results(List<Hit> hits, String provider) { }
+    public record Results(List<Hit> hits, String provider, List<String> warnings) {
+        public Results(List<Hit> hits, String provider) { this(hits, provider, List.of()); }
+    }
+
+    @FunctionalInterface
+    interface Transport { String fetch(String url, String token) throws IOException; }
 
     private final ObjectMapper mapper;
     private final String braveKey;
+    private final String searxngUrl;
+    private final Transport transport;
     private final Cache<String, Results> cache = Caffeine.newBuilder().maximumSize(128)
             .expireAfterWrite(Duration.ofMinutes(30)).build();
     private long nextRequestAt;
+    private final java.util.Map<String, Long> unavailableUntil = new java.util.HashMap<>();
 
-    public WebSearchClient(ObjectMapper mapper, @Value("${MUNDI_BRAVE_SEARCH_KEY:}") String braveKey) {
+    @org.springframework.beans.factory.annotation.Autowired
+    public WebSearchClient(ObjectMapper mapper, @Value("${MUNDI_BRAVE_SEARCH_KEY:}") String braveKey,
+                           @Value("${MUNDI_SEARXNG_URL:http://127.0.0.1:8088}") String searxngUrl) {
+        this(mapper, braveKey, searxngUrl, WebSearchClient::fetch);
+    }
+
+    WebSearchClient(ObjectMapper mapper, String braveKey, String searxngUrl, Transport transport) {
         this.mapper = mapper;
         this.braveKey = braveKey;
+        this.searxngUrl = endpoint(searxngUrl);
+        this.transport = transport;
     }
 
     public synchronized Results search(String query) throws IOException {
@@ -47,28 +63,66 @@ public class WebSearchClient {
                 throw new IOException("Busca interrompida.");
             }
         }
-        boolean brave = !braveKey.isBlank();
         String encoded = URLEncoder.encode(query, StandardCharsets.UTF_8);
-        String url = brave
-                ? "https://api.search.brave.com/res/v1/web/search?count=8&search_lang=pt-br&country=BR&q=" + encoded
-                : "https://api.mwmbl.org/api/v2/search/?q=" + encoded;
         nextRequestAt = System.nanoTime() + Duration.ofSeconds(2).toNanos();
+        String primary = !braveKey.isBlank() ? "Brave Search" : !searxngUrl.isBlank() ? "SearXNG" : "Mwmbl";
+        var warnings = new ArrayList<String>();
+        for (String provider : primary.equals("Mwmbl") ? List.of(primary) : List.of(primary, "Mwmbl")) {
+            if (unavailableUntil.getOrDefault(provider, 0L) > System.nanoTime()) {
+                warnings.add(provider + " temporariamente indisponível; buscando em outro índice, com cobertura possivelmente menor.");
+                continue;
+            }
+            String url = switch (provider) {
+                case "Brave Search" -> "https://api.search.brave.com/res/v1/web/search?count=20&search_lang=pt-br&country=BR&q=" + encoded;
+                case "SearXNG" -> searxngUrl + "/search?format=json&language=pt-BR&categories=general&q=" + encoded;
+                default -> "https://api.mwmbl.org/api/v2/search/?q=" + encoded;
+            };
+            try {
+                var root = mapper.readTree(transport.fetch(url, provider.equals("Brave Search") ? braveKey : ""));
+                var parsed = provider.equals("SearXNG") ? parseSearxng(root) : parse(root, provider.equals("Brave Search"));
+                if (provider.equals("SearXNG") && parsed.hits().isEmpty() && !parsed.warnings().isEmpty())
+                    throw new IOException("Nenhum motor de busca respondeu com resultados.");
+                warnings.addAll(parsed.warnings());
+                var results = new Results(parsed.hits(), parsed.provider(), List.copyOf(warnings));
+                // A transient fallback must not hide recovery of the primary provider for 30 minutes.
+                if (provider.equals(primary)) cache.put(key, results);
+                return results;
+            } catch (IOException | RuntimeException exception) {
+                unavailableUntil.put(provider, System.nanoTime() + Duration.ofMinutes(1).toNanos());
+                warnings.add(provider + " indisponível; usando outro índice, com cobertura possivelmente menor.");
+            }
+        }
+        throw new IOException("Nenhum provedor de busca está disponível. Confira o serviço local e tente novamente mais tarde.");
+    }
+
+    private static String fetch(String url, String token) throws IOException {
         var request = Jsoup.connect(url).ignoreContentType(true).ignoreHttpErrors(true)
-                .followRedirects(false).timeout(8_000).maxBodySize(500_000)
+                .followRedirects(false).timeout(10_000).maxBodySize(1_000_000)
                 .userAgent("Mundi/1.0 (educational exercise discovery)").header("Accept", "application/json");
-        if (brave) request.header("X-Subscription-Token", braveKey);
+        if (!token.isBlank()) request.header("X-Subscription-Token", token);
         var response = request.execute();
         if (response.statusCode() != 200) {
-            nextRequestAt = System.nanoTime() + Duration.ofMinutes(1).toNanos();
             throw new IOException("Índice de busca indisponível ou com limite de consultas atingido.");
         }
-        try {
-            var results = parse(mapper.readTree(response.body()), brave);
-            cache.put(key, results);
-            return results;
-        } catch (RuntimeException exception) {
-            throw new IOException("O índice de busca retornou dados inválidos.");
-        }
+        return response.body();
+    }
+
+    static String endpoint(String value) {
+        if (value == null || value.isBlank()) return "";
+        URI uri = URI.create(value.strip());
+        boolean local = "127.0.0.1".equals(uri.getHost()) || "localhost".equals(uri.getHost()) || "[::1]".equals(uri.getHost());
+        if (uri.getHost() == null || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null
+                || !("https".equals(uri.getScheme()) || (local && "http".equals(uri.getScheme()))))
+            throw new IllegalArgumentException("SearXNG exige HTTPS, ou HTTP somente em loopback.");
+        return value.strip().replaceAll("/+$", "");
+    }
+
+    static Results parseSearxng(JsonNode root) throws IOException {
+        var parsed = parse(root, false);
+        List<String> warnings = root.path("unresponsive_engines").isArray()
+                && !root.path("unresponsive_engines").isEmpty()
+                ? List.of("Alguns motores do SearXNG não responderam; a busca pode estar incompleta.") : List.of();
+        return new Results(parsed.hits(), "SearXNG", warnings);
     }
 
     static Results parse(JsonNode root, boolean brave) throws IOException {
@@ -84,7 +138,7 @@ public class WebSearchClient {
                 if (!title.isBlank() && hits.stream().noneMatch(hit -> hit.url().equals(uri.toString()))) {
                     hits.add(new Hit(uri.toString(), title.substring(0, Math.min(title.length(), 240))));
                 }
-                if (hits.size() == 8) break;
+                if (hits.size() == 20) break;
             } catch (IllegalArgumentException ignored) {
                 // Unsafe or malformed results are not links or crawl candidates.
             }
