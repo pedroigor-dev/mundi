@@ -26,7 +26,7 @@ def main():
         result = json.loads(post("/api/pdfs/import", {"url": url, "firstQuestion": first}))
         items = result["items"]
         assert len(items) == 20, f"Expected 20 questions from {name}, got {len(items)}"
-        assert all(x["extractorVersion"] == "pdf-crop-v1" and "data:image/png;base64," in x["contentHtml"] for x in items)
+        assert all(x["extractorVersion"].startswith("pdf-crop-") and "data:image/png;base64," in x["contentHtml"] for x in items)
         Path(f"tmp/pdf-import/{name}-result.json").write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
         pdf = post("/api/exams/pdf", {"subject": "Prova em PDF", "topic": name, "exerciseIds": [x["id"] for x in items[:3]], "language": "pt-BR"})
         reader = PdfReader(io.BytesIO(pdf))

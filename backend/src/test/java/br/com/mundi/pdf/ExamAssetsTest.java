@@ -15,6 +15,20 @@ class ExamAssetsTest {
     private final SourceCatalog catalog = mock(SourceCatalog.class);
     private final ExamAssets assets = new ExamAssets(fetcher, catalog);
 
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"pdf-crop-v1,600", "pdf-crop-v2,600", "generic-pt-v1,180"})
+    void preservesReadableSizeAcrossPdfExtractorVersions(String version, int expectedHeight) throws Exception {
+        var image = new java.awt.image.BufferedImage(400, 600, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var bytes = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(image, "png", bytes);
+        var src = "data:image/png;base64," + java.util.Base64.getEncoder().encodeToString(bytes.toByteArray());
+        var item = new br.com.mundi.search.SearchResult.Exercise("crop", "Calcule a expressao.",
+                "https://example.org/list.pdf", "Example", "List", version, true, "<img src='" + src + "'>", List.of());
+        var embedded = org.jsoup.Jsoup.parse(assets.embed(item, Long.MAX_VALUE)).selectFirst("img");
+        assertThat(embedded.attr("height")).isEqualTo(Integer.toString(expectedHeight));
+        verifyNoInteractions(fetcher);
+    }
+
     @Test
     void embedsSameHostImageFromDynamicallyDiscoveredSource() throws Exception {
         when(catalog.all()).thenReturn(List.of());
