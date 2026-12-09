@@ -2,6 +2,7 @@ package br.com.mundi.search;
 
 import br.com.mundi.crawl.PageFetcher;
 import br.com.mundi.crawl.UrlPolicy;
+import br.com.mundi.crawl.SourceFailure;
 import br.com.mundi.extraction.ExerciseExtractor;
 import br.com.mundi.extraction.GenericExerciseExtractor;
 import br.com.mundi.extraction.PdfExerciseExtractor;
@@ -167,7 +168,7 @@ public class WebDiscovery {
                     } catch (IOException exception) {
                         status = "unavailable";
                         if (uri.getPath().toLowerCase(java.util.Locale.ROOT).endsWith(".pdf"))
-                            warnings.add("PDF não extraído: " + exception.getMessage());
+                            warnings.add("PDF não extraído: " + SourceFailure.describe(exception));
                     }
                 }
                 pages.add(new Page(uri.toString(), hit.title(), status));
@@ -188,7 +189,9 @@ public class WebDiscovery {
         if (seededExam) topic = topic.replaceAll("\\benem\\b|\\b2024\\b", "").strip();
         if (reviewedList) topic = ""; // Exact-topic reviewed lists need not repeat their chapter title in every problem.
         int first = seededExam ? 136 : 1;
-        var result = pdf.extract(fetcher.fetchPdf(uri), uri.toString(), title, topic, first, deadline);
+        byte[] bytes = fetcher.fetchPdf(uri);
+        var result = seededExam ? pdf.extract(bytes, uri.toString(), title, topic, first, deadline)
+                : pdf.extractWindow(bytes, uri.toString(), title, topic, first, 1, 2, deadline);
         warnings.addAll(result.warnings());
         return result.items();
     }
@@ -200,6 +203,7 @@ public class WebDiscovery {
 
     private int rank(WebSearchClient.Hit hit, String topic) {
         int score = exerciseHint(hit) ? 2 : 0;
+        if (TextSearch.normalize(hit.title()).matches(".*\\b(lista|exercicios|questoes|simulado|prova)\\b.*")) score += 14;
         if (URI.create(hit.url()).getPath().toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")) score += 12;
         String description = hit.title() + " " + hit.url();
         for (String word : TextSearch.tokens(topic)) {

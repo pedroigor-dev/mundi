@@ -19,6 +19,7 @@ export default function Home() {
   const [term, setTerm] = useState('');
   const [pdfUrl, setPdfUrl] = useState('');
   const [firstQuestion, setFirstQuestion] = useState(1);
+  const [firstPage, setFirstPage] = useState('');
   const [error, setError] = useState('');
   const [result, setResult] = useState<Result | null>(null);
   const [phase, setPhase] = useState<Phase>('idle');
@@ -142,7 +143,8 @@ export default function Home() {
       if (pdfUrl.trim()) {
         const imported = await fetch('/api/pdfs/import', { method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url: pdfUrl.trim(), topic: termValue.trim(), firstQuestion }),
+          body: JSON.stringify({ url: pdfUrl.trim(), topic: termValue.trim(), firstQuestion,
+            firstPage: firstPage ? Number(firstPage) : undefined }),
           signal: controller.signal });
         response = await imported.json();
         if (!imported.ok) throw new Error((response as unknown as { detail: string }).detail);
@@ -263,6 +265,10 @@ export default function Home() {
               <label className="prompt-label" htmlFor="pdf-first">{language === 'pt-BR' ? 'A partir da questão' : 'Starting at question'}</label>
               <div className="dark-input"><input id="pdf-first" type="number" min={1} max={999} value={firstQuestion}
                 disabled={busy} onChange={event => setFirstQuestion(Number(event.target.value))} /></div>
+              <label className="prompt-label" htmlFor="pdf-page">{language === 'pt-BR' ? 'Página inicial (opcional; lê 2 páginas)' : 'Starting page (optional; reads 2 pages)'}</label>
+              <div className="dark-input"><input id="pdf-page" type="number" min={1} max={10000} value={firstPage}
+                disabled={busy} placeholder={language === 'pt-BR' ? 'Automático' : 'Automatic'}
+                onChange={event => setFirstPage(event.target.value)} /></div>
               {pdfUrl && <button type="button" className="ghost" disabled={busy} onClick={() => setPdfUrl('')}>{language === 'pt-BR' ? 'Voltar à busca na web' : 'Back to web search'}</button>}
             </details>
             <LiquidButton type="submit" busy={busy} disabled={busy}>{translating ? t.translating : busy ? t.searching : pdfUrl.trim() ? (language === 'pt-BR' ? 'Importar questões' : 'Import questions') : t.search}</LiquidButton>

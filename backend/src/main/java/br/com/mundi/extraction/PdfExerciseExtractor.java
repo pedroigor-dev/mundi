@@ -20,30 +20,49 @@ import org.springframework.stereotype.Component;
 /** Digital, upright exam PDFs. Keep visual content instead of rebuilding mathematical notation. */
 @Component
 public class PdfExerciseExtractor {
-    public static final String VERSION = "pdf-crop-v1";
+    public static final String VERSION = "pdf-crop-v2";
     private static final Pattern NUMBER = Pattern.compile("^(?:quest[aã]o\\s*)?(\\d{1,3})[.)º°:]?\\s*$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern INLINE_NUMBER = Pattern.compile("^(?:(?:quest[aã]o|exerc[ií]cio)\\s*)?(\\d{1,3})[.)]\\s+.{3,}$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-    private static final Pattern TASK = Pattern.compile("(?s).*\\b(calcule|calcular|determine|determinar|encontre|encontrar|seja|sejam|considere|descreva|escreva|escrever|represente|verifique|verificar|mostre|mostrar|prove|explique|qual|quais|dados|dado|resolva|organize|de um exemplo)\\b.*");
+    private static final Pattern TASK = Pattern.compile("(?s).*\\b(calcule|calcular|determine|determinar|encontre|encontrar|seja|sejam|considere|descreva|escreva|escrever|represente|verifique|verificar|mostre|mostrar|prove|explique|qual|quais|dados|dado|resolva|organize|apresente|esboce|identifique|compare|classifique|analise|justifique|complete|de um exemplo)\\b.*");
     private record Glyph(String text, float x, float y, float width, float height, boolean bold) { }
     private record Line(String text, float x, float y, float height, boolean bold) { }
     private record Segment(int page, float left, float right, float top, float bottom, List<Line> lines) { }
     private record Marker(int segment, float y, int number) { }
-    private record PageText(float width, float height, List<Glyph> glyphs) { }
+    private record PageText(int page, float width, float height, List<Glyph> glyphs) { }
     public record Result(List<Exercise> items, List<String> warnings) { }
 
     public synchronized Result extract(byte[] bytes, String url, String title, String topic, int firstQuestion,
                                        long deadline) throws IOException {
+        return extractRange(bytes, url, title, topic, firstQuestion, 1, 0, deadline);
+    }
+
+    /** Search previews inspect only the requested pages, regardless of the document's page count. */
+    public synchronized Result extractWindow(byte[] bytes, String url, String title, String topic, int firstQuestion,
+                                             int firstPage, int pageCount, long deadline) throws IOException {
+        if (firstPage < 1 || pageCount < 1 || pageCount > 60) throw new IOException("Intervalo de páginas inválido.");
+        return extractRange(bytes, url, title, topic, firstQuestion, firstPage, pageCount, deadline);
+    }
+
+    private Result extractRange(byte[] bytes, String url, String title, String topic, int firstQuestion,
+                                int firstPage, int requestedPages, long deadline) throws IOException {
         if (bytes.length > 20_000_000) throw new IOException("PDF excede 20 MB.");
         try (var document = Loader.loadPDF(bytes)) {
             if (document.isEncrypted() || !document.getCurrentAccessPermission().canExtractContent())
                 throw new IOException("PDF protegido não pode ser extraído.");
-            if (document.getNumberOfPages() > 60) throw new IOException("PDF excede 60 páginas. Use um caderno menor.");
+            int totalPages = document.getNumberOfPages();
+            if (firstPage > totalPages) throw new IOException("A página inicial está além do fim do PDF.");
+            int pageCount = requestedPages == 0 ? (totalPages > 60 ? 2 : totalPages) : requestedPages;
+            int endPage = Math.min(totalPages, firstPage - 1 + pageCount);
+            boolean truncated = endPage < totalPages;
+            var warnings = new LinkedHashSet<String>();
+            if (truncated || firstPage > 1) warnings.add("PDF: analisadas somente as páginas " + firstPage + " a "
+                    + endPage + " de " + totalPages + ". Outras questões podem estar nas páginas seguintes.");
             var segments = new ArrayList<Segment>();
             var markers = new ArrayList<Marker>();
             Marker answerStart = null;
             var pageTexts = new ArrayList<PageText>();
             boolean columns = false;
-            for (int page = 0; page < document.getNumberOfPages(); page++) {
+            for (int page = firstPage - 1; page < endPage; page++) {
                 checkTime(deadline);
                 var pdPage = document.getPage(page);
                 float width = pdPage.getCropBox().getWidth(), height = pdPage.getCropBox().getHeight();
@@ -55,7 +74,7 @@ public class PdfExerciseExtractor {
                 var right = lines(reader.glyphs, width / 2, width);
                 columns |= right.stream().anyMatch(line -> marker(line, height, width / 2, width) > 0)
                         && left.stream().anyMatch(line -> marker(line, height, 0, width / 2) > 0);
-                pageTexts.add(new PageText(width, height, reader.glyphs));
+                pageTexts.add(new PageText(page, width, height, reader.glyphs));
             }
             for (int page = 0; page < pageTexts.size(); page++) {
                 var pageText = pageTexts.get(page);
@@ -69,7 +88,7 @@ public class PdfExerciseExtractor {
                     var body = groups.get(col).stream().filter(line -> line.y > 42 && line.y < height - 38
                             && line.height > 3 && !header(line.text)).toList();
                     int segment = segments.size();
-                    segments.add(new Segment(page, x0 + 2, x1 - 1, 42, height - 38, body));
+                    segments.add(new Segment(pageText.page, x0 + 2, x1 - 1, 42, height - 38, body));
                     for (int lineIndex = 0; lineIndex < body.size(); lineIndex++) {
                         var line = body.get(lineIndex);
                         if (answerStart != null) break;
@@ -82,13 +101,18 @@ public class PdfExerciseExtractor {
                     }
                 }
             }
-            if (markers.size() < 2) throw new IOException("Não reconhecemos questões numeradas neste PDF. Digitalizações sem texto precisam de OCR, ainda não disponível.");
+            if (markers.size() < 2) {
+                if (truncated || firstPage > 1) {
+                    warnings.add("Não reconhecemos uma sequência de questões no trecho analisado. Ele pode conter capa, introdução ou um formato não suportado.");
+                    return new Result(List.of(), List.copyOf(warnings));
+                }
+                throw new IOException("Não reconhecemos questões numeradas neste PDF. Digitalizações sem texto precisam de OCR, ainda não disponível.");
+            }
             var firstMarker = markers.getFirst();
             boolean topicalList = TextSearch.tokens(topic).size() >= 2
                     && segments.get(firstMarker.segment).lines.stream()
                     .filter(line -> line.y < firstMarker.y).anyMatch(line -> specificListHeading(line.text, topic));
             var items = new ArrayList<Exercise>();
-            var warnings = new LinkedHashSet<String>();
             var renderer = new PDFRenderer(document);
             renderer.setSubsamplingAllowed(true);
             BufferedImage rendered = null;
@@ -100,6 +124,10 @@ public class PdfExerciseExtractor {
                 if (start.number < firstQuestion) continue;
                 var next = i + 1 < markers.size() ? markers.get(i + 1) : null;
                 var end = next == null ? answerStart : next;
+                if (end == null && truncated) {
+                    warnings.add("O último bloco do trecho foi omitido porque pode continuar na próxima página.");
+                    continue;
+                }
                 // Broken numbering frequently indicates tables, page numbers or a new non-question section.
                 if (next != null && next.number != start.number + 1) {
                     warnings.add("Alguns blocos com numeração ambígua foram omitidos. Confira o caderno original.");
@@ -179,7 +207,8 @@ public class PdfExerciseExtractor {
                             .append(Entities.escape(prompt).replace("'", "&#39;")).append("'/></figure>");
                 }
                 String source = url + "#page=" + (segments.get(start.segment).page + 1);
-                String id = UUID.nameUUIDFromBytes((url + ":" + start.segment + ":" + start.number + ":" + VERSION)
+                String id = UUID.nameUUIDFromBytes((url + ":" + segments.get(start.segment).page + ":"
+                        + segments.get(start.segment).left + ":" + start.y + ":" + start.number + ":" + VERSION)
                         .getBytes(StandardCharsets.UTF_8)).toString();
                 items.add(new Exercise(id, prompt, source, java.net.URI.create(url).getHost(),
                         title + " — questão " + start.number, VERSION, true, html.toString(), List.of()));
@@ -205,15 +234,17 @@ public class PdfExerciseExtractor {
     }
 
     private static boolean specificListHeading(String heading, String topic) {
-        if (!TextSearch.matchesApproximately(heading, topic)
-                || !TextSearch.normalize(heading).matches(".*(exercic|quest|lista|prova).*")) return false;
+        if (!TextSearch.normalize(heading).matches(".*(exercic|quest|lista|prova).*")) return false;
         var metadata = Set.of("lista", "listas", "exercicio", "exercicios", "questao", "questoes", "prova", "provas",
                 "resolvido", "resolvidos", "proposto", "propostos", "revisao", "funcoes", "funcao");
         var words = TextSearch.tokens(heading).stream()
                 .filter(word -> !metadata.contains(word) && !word.matches("\\d+")).toList();
+        var requested = TextSearch.tokens(topic);
+        long matched = requested.stream().filter(word -> TextSearch.matchesApproximately(heading, word)).count();
         long relevant = words.stream().filter(word -> TextSearch.matchesApproximately(topic, word)).count();
         // A mixed-topic list (e.g. supply/demand AND revenue/cost) cannot validate every question.
-        return !words.isEmpty() && relevant >= words.size() * 0.8;
+        return matched >= 2 && matched * 3 >= requested.size() * 2
+                && !words.isEmpty() && relevant * 3 >= words.size() * 2;
     }
 
     private static boolean header(String text) {

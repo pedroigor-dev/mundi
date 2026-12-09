@@ -147,18 +147,58 @@ class PdfExerciseExtractorTest {
         }
     }
 
-    @Test void refusesMoreThanSixtyPagesAndRotatedLayouts() throws Exception {
+    @Test void previewsLargeDocumentsAndStillRejectsRotatedInspectedPages() throws Exception {
         try (var doc = new PDDocument()) {
             for (int i = 0; i < 61; i++) doc.addPage(new PDPage());
             var bytes = new ByteArrayOutputStream(); doc.save(bytes);
-            assertThatThrownBy(() -> extractor.extract(bytes.toByteArray(), "https://example.org/e.pdf", "", "", 1, deadline()))
-                    .isInstanceOf(IOException.class).hasMessageContaining("60 páginas");
+            var result = extractor.extract(bytes.toByteArray(), "https://example.org/e.pdf", "", "", 1, deadline());
+            assertThat(result.items()).isEmpty();
+            assertThat(result.warnings()).anyMatch(w -> w.contains("1 a 2 de 61"));
         }
         try (var doc = new PDDocument()) {
             var page = new PDPage(); page.setRotation(90); doc.addPage(page);
             var bytes = new ByteArrayOutputStream(); doc.save(bytes);
             assertThatThrownBy(() -> extractor.extract(bytes.toByteArray(), "https://example.org/e.pdf", "", "", 1, deadline()))
                     .isInstanceOf(IOException.class).hasMessageContaining("orientação");
+        }
+    }
+
+    @Test void windowSkipsUnrequestedPagesAndDoesNotExportTruncatedLastQuestion() throws Exception {
+        try (var doc = new PDDocument()) {
+            for (int p = 0; p < 70; p++) {
+                var page = new PDPage();
+                doc.addPage(page);
+                if (p >= 2) { page.setRotation(90); continue; }
+                try (var stream = new PDPageContentStream(doc, page)) {
+                    text(stream, 35, 710, (p * 2 + 1) + ". Calcule a probabilidade do evento descrito a seguir.");
+                    text(stream, 35, 600, (p * 2 + 2) + ". Determine o valor esperado da distribuicao apresentada.");
+                }
+            }
+            var bytes = new ByteArrayOutputStream(); doc.save(bytes);
+            var result = extractor.extractWindow(bytes.toByteArray(), "https://example.org/large.pdf", "List", "", 1, 1, 2, deadline());
+            assertThat(result.items()).hasSize(3);
+            assertThat(result.items().getLast().sourceUrl()).endsWith("#page=2");
+            assertThat(result.items()).noneMatch(i -> i.sourceTitle().endsWith("questão 4"));
+            assertThat(result.warnings()).anyMatch(w -> w.contains("último bloco"));
+            var later = extractor.extractWindow(bytes.toByteArray(), "https://example.org/large.pdf", "List", "", 1, 2, 1, deadline());
+            assertThat(later.items()).hasSize(1);
+            assertThat(later.items().getFirst().id()).isEqualTo(result.items().getLast().id());
+            assertThatThrownBy(() -> extractor.extractWindow(bytes.toByteArray(), "https://example.org/large.pdf", "", "", 1, 71, 2, deadline()))
+                    .isInstanceOf(IOException.class).hasMessageContaining("página inicial");
+        }
+    }
+
+    @Test void topicContextAllowsOneDifferentFramingWordWithoutAllowingUnrelatedTopics() throws Exception {
+        try (var doc = new PDDocument()) {
+            doc.addPage(new PDPage());
+            try (var stream = new PDPageContentStream(doc, doc.getPage(0))) {
+                text(stream, 35, 725, "EXERCICIOS: METABOLISMO ENERGETICO");
+                text(stream, 35, 680, "1. Apresente os processos responsaveis pela producao de ATP.");
+                text(stream, 35, 600, "2. Compare as duas vias celulares apresentadas anteriormente.");
+            }
+            var bytes = new ByteArrayOutputStream(); doc.save(bytes);
+            assertThat(extractor.extract(bytes.toByteArray(), "https://example.org/list.pdf", "List", "estudos metabolismo energetico", 1, deadline()).items()).hasSize(2);
+            assertThat(extractor.extract(bytes.toByteArray(), "https://example.org/list.pdf", "List", "sistema cardiovascular", 1, deadline()).items()).isEmpty();
         }
     }
 

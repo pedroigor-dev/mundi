@@ -1,6 +1,7 @@
 package br.com.mundi.pdf;
 
 import br.com.mundi.crawl.PageFetcher;
+import br.com.mundi.crawl.SourceFailure;
 import br.com.mundi.extraction.PdfExerciseExtractor;
 import br.com.mundi.search.SearchResult;
 import jakarta.validation.Valid;
@@ -30,7 +31,8 @@ public class PdfImportController {
     }
 
     public record Request(@NotBlank @Size(max=1800) String url,
-                          @Size(max=120) String topic, @Min(1) @Max(999) Integer firstQuestion) { }
+                          @Size(max=120) String topic, @Min(1) @Max(999) Integer firstQuestion,
+                          @Min(1) @Max(10000) Integer firstPage) { }
 
     @PostMapping("/import")
     public SearchResult importPdf(@Valid @RequestBody Request request) {
@@ -40,10 +42,13 @@ public class PdfImportController {
             if (!"https".equals(uri.getScheme()) || uri.getHost() == null || uri.getFragment() != null)
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe o link HTTPS direto do PDF, sem #page.");
             byte[] bytes = fetcher.fetchPdf(uri);
-            var result = extractor.extract(bytes, uri.toString(), "Prova em PDF",
-                    request.topic() == null ? "" : request.topic().strip(),
-                    request.firstQuestion() == null ? 1 : request.firstQuestion(),
-                    System.nanoTime() + Duration.ofSeconds(40).toNanos());
+            String topic = request.topic() == null ? "" : request.topic().strip();
+            int firstQuestion = request.firstQuestion() == null ? 1 : request.firstQuestion();
+            long deadline = System.nanoTime() + Duration.ofSeconds(40).toNanos();
+            var result = request.firstPage() == null
+                    ? extractor.extract(bytes, uri.toString(), "Prova em PDF", topic, firstQuestion, deadline)
+                    : extractor.extractWindow(bytes, uri.toString(), "Prova em PDF", topic, firstQuestion,
+                            request.firstPage(), 2, deadline);
             registry.remember(result.items());
             return new SearchResult(result.items(), result.warnings(), 1, Instant.now(), List.of(), "");
         } catch (javax.net.ssl.SSLException exception) {
@@ -51,7 +56,7 @@ public class PdfImportController {
         } catch (java.net.SocketTimeoutException exception) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "A fonte demorou para responder. Tente novamente.");
         } catch (IOException exception) {
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage());
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, SourceFailure.describe(exception));
         } catch (IllegalArgumentException exception) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Link do PDF inválido.");
         } finally { capacity.release(); }
