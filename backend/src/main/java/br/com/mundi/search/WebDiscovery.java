@@ -191,7 +191,7 @@ public class WebDiscovery {
         int first = seededExam ? 136 : 1;
         byte[] bytes = fetcher.fetchPdf(uri);
         var result = seededExam ? pdf.extract(bytes, uri.toString(), title, topic, first, deadline)
-                : pdf.extractWindow(bytes, uri.toString(), title, topic, first, 1, 2, deadline);
+                : pdf.extractPreview(bytes, uri.toString(), title, topic, first, deadline);
         warnings.addAll(result.warnings());
         return result.items();
     }

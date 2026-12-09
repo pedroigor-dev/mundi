@@ -5,6 +5,7 @@ import br.com.mundi.search.TextSearch;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.time.Duration;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.regex.Pattern;
@@ -41,6 +42,17 @@ public class PdfExerciseExtractor {
                                              int firstPage, int pageCount, long deadline) throws IOException {
         if (firstPage < 1 || pageCount < 1 || pageCount > 60) throw new IOException("Intervalo de páginas inválido.");
         return extractRange(bytes, url, title, topic, firstQuestion, firstPage, pageCount, deadline);
+    }
+
+    /** Begin with two pages; a bounded retry can get past covers and long introductory blocks. */
+    public synchronized Result extractPreview(byte[] bytes, String url, String title, String topic, int firstQuestion,
+                                              long deadline) throws IOException {
+        var initial = extractRange(bytes, url, title, topic, firstQuestion, 1, 2, deadline);
+        if (!initial.items().isEmpty() || System.nanoTime() + Duration.ofSeconds(3).toNanos() >= deadline) return initial;
+        var expanded = extractRange(bytes, url, title, topic, firstQuestion, 1, 6, deadline);
+        var warnings = new LinkedHashSet<>(expanded.warnings());
+        warnings.add("PDF: sem questões nas duas primeiras páginas; leitura ampliada para até seis páginas.");
+        return new Result(expanded.items(), List.copyOf(warnings));
     }
 
     private Result extractRange(byte[] bytes, String url, String title, String topic, int firstQuestion,

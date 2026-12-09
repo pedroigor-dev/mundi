@@ -113,6 +113,20 @@ robots.txt, MIME, assinatura e tamanho. Quando uma página relacionada não prod
 HTML, a descoberta tenta um link de PDF nela, dentro do orçamento de coleta. Isso não executa
 JavaScript nem segue redirecionamentos. Links de gabaritos identificados são ignorados.
 
+A busca geral analisa inicialmente duas páginas por PDF, inclusive em livros com mais
+de 60 páginas. Listas de exercícios ganham prioridade no ranking em relação a livros
+e apostilas genéricas. Se as duas páginas não produzirem questões, tenta uma vez as
+seis primeiras, respeitando o prazo da busca. Uma janela sem questões reconhecidas gera
+aviso, não conteúdo inventado. O usuário pode informar outra página inicial na importação direta.
+Esse limite reduz processamento, mas o download continua limitado a 20 MB por arquivo.
+
+O filtro pode usar o título de uma lista dedicado ao tema quando o enunciado só diz
+“calcule” ou “determine”. Exige pelo menos duas palavras coincidentes e cobertura de
+dois terços tanto do assunto solicitado quanto das palavras relevantes do título.
+Não é um modelo semântico: listas amplas e cabeçalhos não reconhecidos ainda podem
+perder questões. As regras são compartilhadas entre matérias, sem novos endereços
+ou sinônimos específicos por assunto nesta correção.
+
 A consulta explícita **Matemática / ENEM 2024** inclui o caderno azul do segundo dia do INEP
 como fonte configurada, começando pela questão 136. A referência é a edição 2024, não a
 edição mais recente. O texto extraído das questões serve para filtrar assuntos específicos;

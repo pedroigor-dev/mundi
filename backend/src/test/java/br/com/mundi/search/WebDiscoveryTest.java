@@ -122,7 +122,7 @@ class WebDiscoveryTest {
         when(fetcher.fetchPdf(any())).thenReturn(new byte[]{1});
         var exercise = new SearchResult.Exercise("pdf-id", "Enunciado", "https://example.org/exam.pdf#page=2",
                 "Fonte", "Questão 1", "pdf-crop-v1", true, "<img/>", List.of());
-        when(pdf.extractWindow(any(), anyString(), anyString(), anyString(), anyInt(), eq(1), eq(2), anyLong()))
+        when(pdf.extractPreview(any(), anyString(), anyString(), anyString(), anyInt(), anyLong()))
                 .thenReturn(new br.com.mundi.extraction.PdfExerciseExtractor.Result(List.of(exercise), List.of("Revisar recorte")));
         var result = engine.discover(request, deadline());
         assertThat(result.items()).containsExactly(exercise);
@@ -159,11 +159,11 @@ class WebDiscoveryTest {
         when(catalog.all()).thenReturn(List.of());
         when(client.search(anyString())).thenThrow(new IOException("offline"));
         when(fetcher.fetchPdf(any())).thenReturn(new byte[]{1});
-        when(pdf.extractWindow(any(), anyString(), anyString(), eq(""), anyInt(), eq(1), eq(2), anyLong()))
+        when(pdf.extractPreview(any(), anyString(), anyString(), eq(""), anyInt(), anyLong()))
                 .thenReturn(new br.com.mundi.extraction.PdfExerciseExtractor.Result(List.of(), List.of()));
         var result = engine.discover(new SearchRequest("Cálculo II", "Calculo de duas variaveis"), deadline());
         assertThat(result.pages()).extracting(WebDiscovery.Page::url).contains("https://wwwp.fc.unesp.br/~edilaine/calc3_lista1.pdf");
-        verify(pdf).extractWindow(any(), anyString(), anyString(), eq(""), anyInt(), eq(1), eq(2), anyLong());
+        verify(pdf).extractPreview(any(), anyString(), anyString(), eq(""), anyInt(), anyLong());
     }
 
     @Test void nullSourceErrorProducesUsefulWarning() throws Exception {

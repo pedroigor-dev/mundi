@@ -238,6 +238,24 @@ class PdfExerciseExtractorTest {
         }
     }
 
+    @Test void previewExpandsPastCoverButNeverReadsBeyondSixPages() throws Exception {
+        try (var doc = new PDDocument()) {
+            for (int i = 0; i < 70; i++) {
+                var page = new PDPage(); doc.addPage(page);
+                if (i >= 6) page.setRotation(90);
+            }
+            try (var stream = new PDPageContentStream(doc, doc.getPage(2))) {
+                text(stream, 35, 720, "1. Determine o volume do cubo de aresta dois metros.");
+                text(stream, 35, 610, "2. Calcule a area da esfera de raio tres metros.");
+            }
+            var bytes = new ByteArrayOutputStream(); doc.save(bytes);
+            var result = extractor.extractPreview(bytes.toByteArray(), "https://example.org/book.pdf", "List", "", 1, deadline());
+            assertThat(result.items()).hasSize(1);
+            assertThat(result.items().getFirst().sourceUrl()).endsWith("#page=3");
+            assertThat(result.warnings()).anyMatch(w -> w.contains("até seis páginas"));
+        }
+    }
+
     @Test void incompleteChoicesAreNotSilentlyExported() throws Exception {
         try (var doc = new PDDocument()) {
             var page = new PDPage(); doc.addPage(page);

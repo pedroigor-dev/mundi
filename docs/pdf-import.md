@@ -14,6 +14,9 @@ A busca comum também processa PDFs encontrados no índice e um PDF vinculado a 
 relacionadas que não produziram questões HTML. Uma referência oficial do ENEM 2024 foi
 configurada para a consulta Matemática / ENEM 2024. Não há catálogo completo de concursos.
 Os PDFs descobertos na busca geral são lidos inicialmente nas duas primeiras páginas.
+Se não houver questões extraídas, a descoberta amplia uma vez para as seis primeiras
+páginas, desde que ainda haja tempo no orçamento da busca. A importação manual com
+**Página inicial** mantém exatamente a janela solicitada de duas páginas.
 A referência do ENEM mantém a seleção de questões de matemática no caderno completo.
 
 ## O que é preservado
@@ -43,6 +46,7 @@ idioma, mas o texto que faz parte da imagem permanece como no original. A interf
 - Aceita questões abertas com comandos de atividade e questões objetivas com duas a cinco alternativas consecutivas. Uma alternativa isolada ou lacunas na sequência são rejeitadas.
 - Interrompe a coleta em seções identificadas como respostas, resoluções, gabarito ou referências. Dentro de questões, corta marcadores explícitos de solução/resolução/resposta; redações não reconhecidas ainda exigem revisão.
 - Omite questões que fazem referência explícita a outro exercício, evitando exportar atividades sem o contexto necessário.
+- Omite referências a subitens ausentes (por exemplo, “itens c, d e g” sem esses itens no próprio bloco) e corta respostas identificadas por `Resp.`.
 - Um título de lista dedicado ao assunto pode fornecer o filtro quando os enunciados não repetem o nome do capítulo. Títulos com vários assuntos não liberam a lista inteira: cada questão continua filtrada.
 - Até 20 MB, 20 questões por lote e 40 segundos de extração entre operações. O total de páginas não rejeita mais um livro inteiro: documentos maiores que 60 páginas usam uma janela inicial de duas páginas.
 - Em uma janela parcial, o último bloco sem próximo marcador é omitido, pois pode continuar na página seguinte. É possível repetir a importação a partir dessa página para obter o bloco completo.
