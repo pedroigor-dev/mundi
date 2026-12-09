@@ -219,6 +219,25 @@ class PdfExerciseExtractorTest {
         }
     }
 
+    @Test void removesAbbreviatedAnswersAndRejectsReferencesToAbsentSubitems() throws Exception {
+        try (var doc = new PDDocument()) {
+            doc.addPage(new PDPage());
+            try (var stream = new PDPageContentStream(doc, doc.getPage(0))) {
+                text(stream, 35, 720, "1. Calcule a area de um quadrado com lado de 4 metros.");
+                text(stream, 35, 690, "Resp.: 16 metros quadrados.");
+                text(stream, 35, 610, "2. Determine a imagem das funcoes dos itens c, d, e e g.");
+                text(stream, 35, 500, "3. Determine o valor pedido no item a abaixo.");
+                text(stream, 35, 470, "a) Calcule a soma de 2 com 3.");
+            }
+            var bytes = new ByteArrayOutputStream(); doc.save(bytes);
+            var result = extractor.extract(bytes.toByteArray(), "https://example.org/list.pdf", "List", "", 1, deadline());
+            assertThat(result.items()).hasSize(2);
+            assertThat(result.items().getFirst().prompt()).doesNotContain("Resp", "16 metros");
+            assertThat(result.items().getLast().prompt()).contains("item a", "a) Calcule");
+            assertThat(result.warnings()).anyMatch(w -> w.contains("contexto"));
+        }
+    }
+
     @Test void incompleteChoicesAreNotSilentlyExported() throws Exception {
         try (var doc = new PDDocument()) {
             var page = new PDPage(); doc.addPage(page);

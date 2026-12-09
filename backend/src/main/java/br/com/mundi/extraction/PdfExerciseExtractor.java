@@ -143,7 +143,7 @@ public class PdfExerciseExtractor {
                     float bottom = end != null && s == end.segment ? end.y - 2 : part.bottom;
                     final float endOfQuestion = bottom;
                     var solution = part.lines.stream().filter(line -> line.y > top && line.y < endOfQuestion)
-                            .filter(line -> TextSearch.normalize(line.text).matches("^(solucao|resolucao|resposta)(\\s*:.*)?$"))
+                            .filter(line -> TextSearch.normalize(line.text).matches("^(?:(solucao|resolucao|resposta)(\\s*:.*)?|resp\\.\\s*:?.*)$"))
                             .findFirst();
                     if (solution.isPresent()) bottom = solution.get().y - solution.get().height - 3;
                     if (bottom - top < 8) continue;
@@ -161,6 +161,11 @@ public class PdfExerciseExtractor {
                 boolean missingContext = false;
                 while (dependency.find()) {
                     if (dependency.start() > 20 && Integer.parseInt(dependency.group(1)) != start.number) missingContext = true;
+                }
+                var referencedItem = Pattern.compile("\\bitens?\\s+([a-z])\\b").matcher(TextSearch.normalize(prompt));
+                while (referencedItem.find()) {
+                    String label = referencedItem.group(1);
+                    if (!Pattern.compile("(?im)^\\s*\\(?" + label + "[).]\\s+").matcher(prompt).find()) missingContext = true;
                 }
                 if (missingContext) {
                     warnings.add("Questões que dependem de outros exercícios foram omitidas para não perder contexto.");
