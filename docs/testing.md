@@ -339,3 +339,24 @@ Repetição: defina `MUNDI_TEST_URL=http://127.0.0.1:3100` e execute
 `python scripts/verify-search-provider.py --suite beta`. Artefatos em
 `output/pdf/beta-verification/`. Isso valida o pacote local de produção, não confirma
 deploy público, disponibilidade em outro IP ou adequação a uma hospedagem de 512 MB.
+
+
+## Adaptação ao Render Free (08/12/2026)
+
+- 215 testes Java, 11 testes do proxy Node, 5 testes de tradução e 1 teste da
+  autenticação WSGI passaram. TypeScript e os quatro builds Docker passaram.
+- O blueprint foi validado contra o JSON Schema oficial do Render, com quatro serviços
+  explicitamente gratuitos. Commit inicial de publicação: `4480fb1`.
+- Os quatro containers rodaram localmente limitados a 512 MiB cada. Busca + exportação:
+  cálculo: 5 questões/3 páginas; Python: 15/2; Direito: 15/3; Redação: 1/3.
+  Cada PDF inclui até três questões selecionadas. Nenhum container sofreu OOM no teste.
+- Leitura pontual após os testes: Java 296 MiB, Next 55 MiB, tradutor 209 MiB,
+  SearXNG 84 MiB. Essas medidas não são máximos nem previsão sob carga concorrente.
+- Healthchecks públicos responderam; API, tradutor e buscador retornaram 401 sem a
+  chave. O buscador autenticado retornou dez resultados reais. A tradução de consulta
+  `Science / solar system` retornou `Ciências / Sistema solar`.
+- A validação encontrou e corrigiu um problema no aquecimento: o Actuator usa o media
+  type `application/vnd.spring-boot.actuator.v3+json`. Agora é validado o JSON com
+  `status=UP`, sem exigir apenas `application/json`; há teste de regressão.
+- Estes resultados são locais. Os resultados do endereço público são registrados
+  separadamente após a conclusão do deploy.
