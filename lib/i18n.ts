@@ -26,7 +26,9 @@ const pt = {
   translationNote: 'Tradução automática: revise os termos técnicos. Fórmulas e textos dentro das imagens permanecem no original.',
   searchError: 'Não foi possível concluir a busca. Tente novamente.',
   pdfError: 'Não foi possível gerar o PDF. Tente novamente.',
-  translateError: 'Não foi possível traduzir agora. O original foi mantido. Verifique o tradutor local e tente novamente.',
+  translateError: 'Não foi possível traduzir agora. O original foi mantido. Tente novamente em instantes.',
+  report: 'Reportar problema nesta busca',
+  reportNote: 'Abre um relato no GitHub para você revisar antes de enviar. O relato será público; não inclua dados pessoais.',
 };
 
 const en: typeof pt = {
@@ -50,9 +52,11 @@ const en: typeof pt = {
   newSearch: 'New search', preparingPdf: 'Preparing PDF…', pdf: 'Download PDF booklet',
   translating: 'Translating questions…',
   translationNote: 'Automatically translated: review technical terms. Formulas and text within images remain in their original language.',
-  searchError: 'The search could not be completed. Check the backend and local translator, then try again.',
+  searchError: 'The search could not be completed. Please try again shortly.',
   pdfError: 'The PDF could not be created. Retry or remove questions with unavailable images.',
-  translateError: 'Translation is unavailable. The original has been preserved. Check the local translator and try again.',
+  translateError: 'Translation is unavailable. The original has been preserved. Please try again shortly.',
+  report: 'Report a problem with this search',
+  reportNote: 'Opens a GitHub report for you to review before submitting. Reports are public; do not include personal information.',
 };
 
 export const messages = { 'pt-BR': pt, 'en-US': en };

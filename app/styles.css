@@ -177,3 +177,7 @@ input::-webkit-calendar-picker-indicator { display: none !important; }
 .pdf-import summary { cursor: pointer; padding: 8px 0; }
 .pdf-import p { line-height: 1.5; }
 .rich-question img.pdf-crop { width: 100%; max-height: none; object-fit: contain; }
+
+.search-feedback { margin: 20px 0; font-size: 13px; line-height: 1.5; }
+.search-feedback a { color: inherit; text-underline-offset: 3px; }
+.search-feedback small { display: block; margin-top: 4px; color: #666; }

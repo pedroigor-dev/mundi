@@ -10,6 +10,7 @@ import { searchExercises, SearchResponse } from '../lib/search-api';
 import { downloadExam } from '../lib/exam-api';
 import { Language, messages, subjectLabel } from '../lib/i18n';
 import { translateExercises, translateQuery } from '../lib/translation-api';
+import { searchReportUrl } from '../lib/search-report';
 
 type Result = SearchResponse & { subject: string; term: string; initialCount: number };
 type Phase = 'idle' | 'searching' | 'leaving';
@@ -323,6 +324,10 @@ export default function Home() {
             <button type="button" className="remove" disabled={exporting || translating} aria-label={`${t.remove} ${index + 1}`} onClick={() => removeExercise(item.id, item.originalId)}>×</button>
           </li>)}</ol>}
 
+          <p className="search-feedback">
+            <a href={searchReportUrl(result)} target="_blank" rel="noopener noreferrer">{t.report} ↗</a>
+            <small>{t.reportNote}</small>
+          </p>
           {error && <p className="error export-error" role="alert">{error}</p>}
           {exporting && <p className="crawl-status" role="status">{t.preparing}</p>}
           <div className="actions">
