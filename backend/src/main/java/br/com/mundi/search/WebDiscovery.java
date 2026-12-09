@@ -80,8 +80,6 @@ public class WebDiscovery {
             found.hits().forEach(hit -> candidates.putIfAbsent(hit.url(), hit));
             for (String alternative : queries.subList(1, queries.size())) {
                 if (!seedUrls.isEmpty() || candidates.containsKey(ENEM_2024) || found.provider().isBlank()
-                        || candidates.values().stream().filter(hit -> exerciseHint(hit)
-                        && TextSearch.matchesApproximately(hit.title() + " " + hit.url(), effective.topic())).count() >= 2
                         || System.nanoTime() >= deadline) break;
                 try {
                     var broader = client.search(alternative);
@@ -96,13 +94,15 @@ public class WebDiscovery {
                 }
             }
             int attempted = 0;
-            var ranked = candidates.values().stream().filter(hit -> !irrelevantUrl(hit.url()))
+            var ranked = diversify(candidates.values().stream().filter(hit -> !irrelevantUrl(hit.url()))
                     .filter(hit -> seedUrls.contains(hit.url()) || hit.url().equals(ENEM_2024)
                             || TextSearch.tokens(effective.topic()).stream().anyMatch(word ->
                             TextSearch.matchesApproximately(hit.title() + " " + hit.url(), word)))
                     .sorted(java.util.Comparator.comparingInt((WebSearchClient.Hit hit) ->
                             seedUrls.contains(hit.url()) ? -100 : -rank(hit, effective.topic())))
-                    .limit(8).toList();
+                    .toList()).stream()
+                    .sorted(java.util.Comparator.comparingInt(hit -> seedUrls.contains(hit.url()) ? -1 : 0))
+                    .limit(16).toList();
             for (var hit : ranked) {
                 URI uri = URI.create(hit.url());
                 try {
@@ -110,7 +110,7 @@ public class WebDiscovery {
                     policy.verify(uri, uri.getHost());
                 } catch (IOException exception) { continue; }
                 String status = "link";
-                if (System.nanoTime() < deadline && attempted < 4 && items.size() < 20) {
+                if (System.nanoTime() < deadline && attempted < 8 && items.size() < 20) {
                     attempted++;
                     Source source = catalog.all().stream().filter(entry -> entry.host().equals(uri.getHost()))
                             .findFirst().orElseGet(() -> new Source(uri.getHost(), uri.getHost(), uri.toString(),
@@ -133,7 +133,7 @@ public class WebDiscovery {
                                 : extractor.extract(page, source, uri.toString());
                         for (var item : extracted) items.putIfAbsent(item.contentHtml(), item);
                         status = extracted.isEmpty() ? "unrecognized" : "extracted";
-                        if (extracted.isEmpty() && attempted < 4 && System.nanoTime() < deadline
+                        if (extracted.isEmpty() && attempted < 8 && System.nanoTime() < deadline
                                 && TextSearch.matchesApproximately(page.title() + " " + page.body().text(), effective.topic())) {
                             for (var link : page.select("a[href]")) {
                                 String target = link.absUrl("href");
@@ -200,11 +200,24 @@ public class WebDiscovery {
 
     private int rank(WebSearchClient.Hit hit, String topic) {
         int score = exerciseHint(hit) ? 2 : 0;
+        if (URI.create(hit.url()).getPath().toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")) score += 4;
         String description = hit.title() + " " + hit.url();
         for (String word : TextSearch.tokens(topic)) {
             if (TextSearch.matchesApproximately(description, word)) score += 10;
         }
         return score;
+    }
+
+    static List<WebSearchClient.Hit> diversify(List<WebSearchClient.Hit> ranked) {
+        var firstByHost = new ArrayList<WebSearchClient.Hit>();
+        var remaining = new ArrayList<WebSearchClient.Hit>();
+        var hosts = new java.util.HashSet<String>();
+        for (var hit : ranked) {
+            String host = URI.create(hit.url()).getHost().replaceFirst("^www\\.", "");
+            (hosts.add(host) ? firstByHost : remaining).add(hit);
+        }
+        firstByHost.addAll(remaining);
+        return List.copyOf(firstByHost);
     }
 
     private boolean irrelevantUrl(String url) {

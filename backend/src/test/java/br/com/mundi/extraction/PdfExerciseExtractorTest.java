@@ -9,6 +9,21 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.*;
 
 class PdfExerciseExtractorTest {
+    @org.junit.jupiter.api.Test void listHeadingCanSupplyTopicButUnrelatedTopicsStayExcluded() throws Exception {
+        try (var doc = new PDDocument()) {
+            var page = new PDPage();
+            doc.addPage(page);
+            try (var stream = new PDPageContentStream(doc, page)) {
+                text(stream, 35, 725, "Lista de exercicios: distribuicao binomial");
+                text(stream, 35, 680, "1. Calcule a probabilidade de dois sucessos em cinco tentativas.");
+                text(stream, 35, 600, "2. Determine a probabilidade de tres sucessos em oito tentativas.");
+            }
+            var bytes = new ByteArrayOutputStream();
+            doc.save(bytes);
+            assertThat(extractor.extract(bytes.toByteArray(), "https://example.org/list.pdf", "List", "distribuicao binomial", 1, deadline()).items()).hasSize(2);
+            assertThat(extractor.extract(bytes.toByteArray(), "https://example.org/list.pdf", "List", "geometria analitica", 1, deadline()).items()).isEmpty();
+        }
+    }
     private final PdfExerciseExtractor extractor = new PdfExerciseExtractor();
     private long deadline() { return System.nanoTime() + Duration.ofSeconds(30).toNanos(); }
 

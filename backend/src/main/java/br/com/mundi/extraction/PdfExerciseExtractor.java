@@ -83,6 +83,13 @@ public class PdfExerciseExtractor {
                 }
             }
             if (markers.size() < 2) throw new IOException("Não reconhecemos questões numeradas neste PDF. Digitalizações sem texto precisam de OCR, ainda não disponível.");
+            var firstMarker = markers.getFirst();
+            String heading = segments.get(firstMarker.segment).lines.stream()
+                    .filter(line -> line.y < firstMarker.y).map(Line::text)
+                    .collect(java.util.stream.Collectors.joining(" "));
+            boolean topicalList = TextSearch.tokens(topic).size() >= 2
+                    && TextSearch.matchesApproximately(heading, topic)
+                    && TextSearch.normalize(heading).matches(".*(exercic|quest|lista|prova).*");
             var items = new ArrayList<Exercise>();
             var warnings = new LinkedHashSet<String>();
             var renderer = new PDFRenderer(document);
@@ -136,7 +143,7 @@ public class PdfExerciseExtractor {
                     warnings.add("Questões com alternativas incompletas ou enunciado não reconhecido foram omitidas.");
                     continue;
                 }
-                if (!topic.isBlank() && !TextSearch.matchesApproximately(prompt, topic)) continue;
+                if (!topic.isBlank() && !topicalList && !TextSearch.matchesApproximately(prompt, topic)) continue;
                 var html = new StringBuilder("<p>Recorte da questão ").append(start.number)
                         .append(" do PDF original. Imagens, fórmulas e texto do recorte permanecem no idioma original.</p>");
                 for (var crop : crops) {

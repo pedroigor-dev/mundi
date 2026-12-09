@@ -16,6 +16,13 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class WebDiscoveryTest {
+    @org.junit.jupiter.api.Test void visitsDifferentHostsBeforeRepeatedResults() {
+        var first = new WebSearchClient.Hit("https://example.org/a", "A");
+        var duplicateHost = new WebSearchClient.Hit("https://www.example.org/b", "B");
+        var differentHost = new WebSearchClient.Hit("https://university.edu/list.pdf", "C");
+        assertThat(WebDiscovery.diversify(List.of(first, duplicateHost, differentHost)))
+                .containsExactly(first, differentHost, duplicateHost);
+    }
     private final WebSearchClient client = mock(WebSearchClient.class);
     private final PageFetcher fetcher = mock(PageFetcher.class);
     private final UrlPolicy policy = mock(UrlPolicy.class);
