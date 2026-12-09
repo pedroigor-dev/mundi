@@ -18,6 +18,7 @@ import tools.jackson.databind.ObjectMapper;
 /** Search APIs discover URLs; their snippets are never used as exercise content. */
 @Component
 public class WebSearchClient {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(WebSearchClient.class);
     public record Hit(String url, String title) { }
     public record Results(List<Hit> hits, String provider, List<String> warnings) {
         public Results(List<Hit> hits, String provider) { this(hits, provider, List.of()); }
@@ -97,6 +98,7 @@ public class WebSearchClient {
                 if (provider.equals(primary)) cache.put(key, results);
                 return results;
             } catch (IOException | RuntimeException exception) {
+                LOG.warn("Search provider {} failed ({})", provider, exception.getClass().getSimpleName());
                 unavailableUntil.put(provider, System.nanoTime() + Duration.ofMinutes(1).toNanos());
                 warnings.add(provider + " indisponível; usando outro índice, com cobertura possivelmente menor.");
             }
@@ -112,6 +114,7 @@ public class WebSearchClient {
         if (!serviceKey.isBlank()) request.header("X-Mundi-Service-Key", serviceKey);
         var response = request.execute();
         if (response.statusCode() != 200) {
+            LOG.warn("Search endpoint returned HTTP {}", response.statusCode());
             throw new IOException("Índice de busca indisponível ou com limite de consultas atingido.");
         }
         return response.body();

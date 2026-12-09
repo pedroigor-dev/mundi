@@ -5,6 +5,7 @@ use_default_settings:
     keep_only:
       - bing
       - brave
+      - duckduckgo
 general:
   instance_name: Mundi Search
 search:
@@ -21,4 +22,6 @@ engines:
   - name: bing
     disabled: false
   - name: brave
+    disabled: false
+  - name: duckduckgo
     disabled: false

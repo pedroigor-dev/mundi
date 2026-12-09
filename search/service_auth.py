@@ -1,5 +1,6 @@
 """WSGI authentication boundary for a SearXNG service on public hosting."""
 import hmac
+import logging
 import os
 
 
@@ -17,9 +18,13 @@ class ServiceAuth:
             return [b'{"status":"up"}']
         supplied = environ.get("HTTP_X_MUNDI_SERVICE_KEY", "").encode()
         if path != "/search" or not hmac.compare_digest(self.key, supplied):
+            logging.getLogger("mundi.search").warning("Search access refused for path %s", path)
             start_response("401 Unauthorized", [("Content-Type", "application/json")])
             return [b'{"error":"Unauthorized"}']
-        return self.application(environ, start_response)
+        def observed_start(status, headers, exc_info=None):
+            logging.getLogger("mundi.search").warning("Authenticated search response: %s", status)
+            return start_response(status, headers, exc_info) if exc_info else start_response(status, headers)
+        return self.application(environ, observed_start)
 
 
 def create_app():
