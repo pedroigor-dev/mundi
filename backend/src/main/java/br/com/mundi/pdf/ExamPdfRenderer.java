@@ -45,7 +45,10 @@ public class ExamPdfRenderer {
 
         for (int i = 0; i < questions.size(); i++) {
             var question = questions.get(i);
-            html.append((english ? "<div class='question'><h2>QUESTION " : "<div class='question'><h2>QUESTÃO ")).append(String.format("%02d", i + 1))
+            boolean essay = question.exercise().extractorVersion().startsWith("essay-");
+            html.append(essay ? "<div class='question essay'><h2>" : "<div class='question'><h2>")
+                    .append(essay ? (english ? "WRITING TASK " : "PROPOSTA ") : (english ? "QUESTION " : "QUESTÃO "))
+                    .append(String.format("%02d", i + 1))
                     .append(" <span>").append(escape(request.subject())).append("</span></h2>")
                     .append("<div class='question-body'>").append(question.html()).append("</div>")
                     .append((english ? "<div class='question-source'>Source: " : "<div class='question-source'>Fonte: ")).append(escape(question.exercise().sourceName()))

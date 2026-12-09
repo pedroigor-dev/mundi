@@ -45,6 +45,11 @@ class EssayProposalExtractorTest {
         assertThat(extractor.extract(Jsoup.parse(COMMAND), source, source.indexUrl(), "Meio ambiente")).isEmpty();
     }
 
+    @Test void doesNotExportIncompleteSupportingImages() {
+        var html = SUPPORT.replace("/chart.png", "https://unknown-cdn.example/chart.png") + COMMAND;
+        assertThat(extractor.extract(Jsoup.parse(html), source, source.indexUrl(), "Meio ambiente")).isEmpty();
+    }
+
     @Test void rejectsArticlesReadyMadeEssaysAndMultipleChoiceExercises() {
         for (String html : List.of("<h2>Meio ambiente</h2><p>Conheça as causas da poluição.</p>",
                 "<h2>Redação pronta</h2>" + COMMAND + SUPPORT,

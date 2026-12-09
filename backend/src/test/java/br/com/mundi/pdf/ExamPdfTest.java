@@ -16,6 +16,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ExamPdfTest {
+    @Test void longWritingProposalStartsOnFirstPageAndKeepsSupportingTexts() throws Exception {
+        String html = "<p>Redija um texto sobre o tema inclusão digital.</p>"
+                + ("<p>Texto de apoio autoral: " + "A comunidade debate acesso, educação e participação. ".repeat(12) + "</p>").repeat(5);
+        var essay = new Exercise("essay", "Redija", "https://example.org/proposta", "Example", "Proposta autoral",
+                "essay-v1", false, html, List.of());
+        var pdf = new ExamPdfRenderer().render(new ExamRequest("Redação", "Inclusão digital", List.of("essay")),
+                List.of(new ExamPdfRenderer.Question(essay, html)));
+        try (var document = Loader.loadPDF(pdf)) {
+            var reader = new PDFTextStripper(); reader.setEndPage(1);
+            assertThat(reader.getText(document)).contains("PROPOSTA 01", "Redija um texto");
+            assertThat(new PDFTextStripper().getText(document)).contains("Texto de apoio autoral", "Referências");
+        }
+    }
     @Test
     void rendersEnglishLabelsAndTranslationNotice() throws Exception {
         String html = "<p>Which planet is closest to the Sun?</p><p>A) Mercury B) Mars</p>";

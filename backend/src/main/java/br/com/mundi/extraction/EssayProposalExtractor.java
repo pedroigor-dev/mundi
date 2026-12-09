@@ -77,6 +77,8 @@ public final class EssayProposalExtractor {
         String prompt = fragment.text();
         if (prompt.length() < 80 || !matchesTopic(page.title() + " " + prompt, topic)) return List.of();
         var content = ExerciseMarkup.clean(fragment, source, url);
+        // A writing assignment must not silently lose an image that belongs to its supporting texts.
+        if (!content.issues().isEmpty()) return List.of();
         String id = UUID.nameUUIDFromBytes((url + ":essay-v1:" + content.html()).getBytes(StandardCharsets.UTF_8)).toString();
         return List.of(new Exercise(id, prompt, url, source.name(), page.title(), "essay-v1",
                 !fragment.select("img,math,svg").isEmpty(), content.html(), content.issues()));
