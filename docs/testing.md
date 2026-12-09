@@ -273,3 +273,33 @@ zero em Estatística; a expansão limitada a seis recuperou duas questões. Não
 garantia de extrair qualquer PDF: bloqueios, imagens sem OCR, cabeçalhos não reconhecidos
 e questões depois da janela ainda podem produzir somente links e avisos. Nenhuma URL
 ou matéria foi adicionada a discovery-hints.json nesta correção.
+
+
+## Propostas de redação — 08/12/2026
+
+A consulta de Redação preserva o gênero em todas as variantes de busca. O extrator HTML
+reconhece o comando e a coletânea, sem exigir questões numeradas ou retornar questões
+objetivas de outra matéria. Nenhum tema ou endereço foi cadastrado para esses testes.
+
+- 212 testes Java passaram. A primeira rodada com WebP foi interrompida por falta de
+  memória nativa; a rodada final passou com `JAVA_TOOL_OPTIONS=-Xmx512m` e o backend
+  temporariamente parado. O backend foi religado e os testes reais foram repetidos.
+- Fixtures autorais cobrem ordem dos textos, tema separado, modelo/gabarito, referência
+  a apoio ausente, imagens externas não preservadas e paginação de propostas longas.
+- WebP com e sem perdas é decodificado localmente e validado por dimensões e pixels.
+  MIME ausente só é aceito para assinaturas raster reconhecidas; HTML continua rejeitado.
+
+| Tema | Propostas extraídas | PDF |
+| --- | ---: | --- |
+| Meio ambiente e sustentabilidade | 1 | 3 páginas; comando e quatro textos motivadores |
+| Inclusão digital | 1 | 3 páginas; comando, textos e uma imagem WebP incorporada |
+
+As três páginas de cada amostra foram renderizadas e inspecionadas. A imagem de inclusão
+digital foi verificada tanto na estrutura do PDF quanto visualmente. A exportação não
+contém a redação-modelo da página de meio ambiente. Outra proposta com mídia externa
+não autorizada permaneceu como link, preservando a regra de não exportar uma coletânea
+com imagem ausente. Propostas em PDF ainda não são extraídas por essa modalidade.
+
+Repetição: `python scripts/verify-search-provider.py --suite essay`. Resultados e PDFs
+ficam em `output/pdf/essay-verification/`, ignorado pelo Git. A disponibilidade das fontes
+pode alterar resultados. Mais detalhes em [propostas de redação](essay-search.md).

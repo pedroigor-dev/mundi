@@ -29,6 +29,11 @@ PDF_WINDOW_CASES = [
     ("economia", "Economia", "oferta e demanda"),
 ]
 
+ESSAY_CASES = [
+    ("meio-ambiente", "Redação", "Meio ambiente e sustentabilidade"),
+    ("inclusao-digital", "Redação", "Inclusão digital"),
+]
+
 
 def post(route, data):
     request = Request("http://127.0.0.1:3000" + route,
@@ -39,9 +44,9 @@ def post(route, data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--suite", choices=["provider", "pdf-window"], default="provider")
+    parser.add_argument("--suite", choices=["provider", "pdf-window", "essay"], default="provider")
     args = parser.parse_args()
-    cases = PDF_WINDOW_CASES if args.suite == "pdf-window" else CASES
+    cases = {"pdf-window": PDF_WINDOW_CASES, "essay": ESSAY_CASES}.get(args.suite, CASES)
     artifacts = Path(f"output/pdf/{args.suite}-verification")
     artifacts.mkdir(parents=True, exist_ok=True)
     records = []
@@ -61,6 +66,9 @@ def main():
             if args.suite == "pdf-window" and name == "calculo":
                 assert result["items"], "Multivariable calculus regression: no extracted questions"
                 assert any(item["extractorVersion"] == "pdf-crop-v2" for item in result["items"])
+            if args.suite == "essay":
+                assert result["items"], "No writing assignments extracted"
+                assert all(item["extractorVersion"] == "essay-v1" for item in result["items"])
             if result["items"]:
                 selected = result["items"][:3]
                 pdf = post("/api/exams/pdf", {"subject": subject, "topic": topic,
@@ -69,7 +77,7 @@ def main():
                 text = "\n".join(page.extract_text() for page in reader.pages)
                 assert "Referências das questões" in text
                 assert all(item["contentHtml"] and item["sourceUrl"].startswith("https://") for item in selected)
-                if any("pdf-crop" in item["contentHtml"] for item in selected):
+                if any("<img" in item["contentHtml"] for item in selected):
                     assert sum(len(page.images) for page in reader.pages) > 0
                 (artifacts / f"{name}.pdf").write_bytes(pdf)
                 record.update(pdf_pages=len(reader.pages), exported_questions=len(selected))
