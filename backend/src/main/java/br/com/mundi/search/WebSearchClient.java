@@ -37,14 +37,20 @@ public class WebSearchClient {
 
     @org.springframework.beans.factory.annotation.Autowired
     public WebSearchClient(ObjectMapper mapper, @Value("${MUNDI_BRAVE_SEARCH_KEY:}") String braveKey,
-                           @Value("${MUNDI_SEARXNG_URL:http://127.0.0.1:8088}") String searxngUrl) {
-        this(mapper, braveKey, searxngUrl, WebSearchClient::fetch);
+                           @Value("${MUNDI_SEARXNG_URL:http://127.0.0.1:8088}") String searxngUrl,
+                           @Value("${MUNDI_SEARXNG_TRUSTED_HTTP_ORIGIN:}") String trustedHttpOrigin) {
+        this(mapper, braveKey, searxngUrl, trustedHttpOrigin, WebSearchClient::fetch);
     }
 
     WebSearchClient(ObjectMapper mapper, String braveKey, String searxngUrl, Transport transport) {
+        this(mapper, braveKey, searxngUrl, "", transport);
+    }
+
+    WebSearchClient(ObjectMapper mapper, String braveKey, String searxngUrl,
+                    String trustedHttpOrigin, Transport transport) {
         this.mapper = mapper;
         this.braveKey = braveKey;
-        this.searxngUrl = endpoint(searxngUrl);
+        this.searxngUrl = endpoint(searxngUrl, trustedHttpOrigin);
         this.transport = transport;
     }
 
@@ -92,7 +98,7 @@ public class WebSearchClient {
                 warnings.add(provider + " indisponível; usando outro índice, com cobertura possivelmente menor.");
             }
         }
-        throw new IOException("Nenhum provedor de busca está disponível. Confira o serviço local e tente novamente mais tarde.");
+        throw new IOException("Nenhum provedor de busca está disponível. Tente novamente mais tarde.");
     }
 
     private static String fetch(String url, String token) throws IOException {
@@ -108,12 +114,19 @@ public class WebSearchClient {
     }
 
     static String endpoint(String value) {
+        return endpoint(value, "");
+    }
+
+    static String endpoint(String value, String trustedHttpOrigin) {
         if (value == null || value.isBlank()) return "";
         URI uri = URI.create(value.strip());
         boolean local = "127.0.0.1".equals(uri.getHost()) || "localhost".equals(uri.getHost()) || "[::1]".equals(uri.getHost());
+        // This is operator configuration, never a host supplied through the search API.
+        boolean trusted = trustedHttpOrigin != null && !trustedHttpOrigin.isBlank()
+                && value.strip().replaceAll("/+$", "").equals(trustedHttpOrigin.strip().replaceAll("/+$", ""));
         if (uri.getHost() == null || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null
-                || !("https".equals(uri.getScheme()) || (local && "http".equals(uri.getScheme()))))
-            throw new IllegalArgumentException("SearXNG exige HTTPS, ou HTTP somente em loopback.");
+                || !("https".equals(uri.getScheme()) || ((local || trusted) && "http".equals(uri.getScheme()))))
+            throw new IllegalArgumentException("SearXNG exige HTTPS ou um endereço HTTP interno explicitamente autorizado.");
         return value.strip().replaceAll("/+$", "");
     }
 

@@ -1,0 +1,13 @@
+.git
+.next
+node_modules
+**/target
+**/.env*
+**/*.log
+tmp
+output
+.venv-translation
+**/__pycache__
+translation/models
+AGENTS.md
+CLAUDE.md

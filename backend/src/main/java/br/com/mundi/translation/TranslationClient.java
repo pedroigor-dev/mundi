@@ -52,7 +52,7 @@ public class TranslationClient {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Tradução interrompida.", exception);
         } catch (Exception exception) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Serviço de tradução indisponível. Inicie o tradutor local e tente novamente. O original foi mantido.", exception);
+                    "Serviço de tradução temporariamente indisponível. Tente novamente em instantes. O original foi mantido.", exception);
         }
     }
 }

@@ -105,4 +105,20 @@ class WebSearchClientTest {
         for (String value : List.of("http://remote.example.org", "file:///etc/passwd", "https://u:p@example.org", "https://example.org/?q=test"))
             assertThatThrownBy(() -> WebSearchClient.endpoint(value)).isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test void permitsOnlyTheExactOperatorConfiguredInternalHttpEndpoint() throws Exception {
+        assertThat(WebSearchClient.endpoint("http://search:8080/", "http://search:8080"))
+                .isEqualTo("http://search:8080");
+        for (String value : List.of("http://other:8080", "http://search:9090", "http://search:8080.evil.org")) {
+            assertThatThrownBy(() -> WebSearchClient.endpoint(value, "http://search:8080"))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+        assertThatThrownBy(() -> WebSearchClient.endpoint("http://u:p@search:8080", "http://u:p@search:8080"))
+                .isInstanceOf(IllegalArgumentException.class);
+        var client = new WebSearchClient(mapper, "", "http://search:8080", "http://search:8080", (url, token) -> {
+            assertThat(url).startsWith("http://search:8080/search?");
+            return "{\"results\":[]}";
+        });
+        assertThat(client.search("test").provider()).isEqualTo("SearXNG");
+    }
 }

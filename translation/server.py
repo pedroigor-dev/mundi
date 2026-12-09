@@ -1,6 +1,7 @@
-"""Loopback-only translation worker. No external requests during inference."""
+"""Private translation worker. No external requests during inference."""
 
 import json
+import os
 import re
 import threading
 from functools import lru_cache
@@ -124,5 +125,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print("Mundi translator: http://127.0.0.1:8090", flush=True)
-    ThreadingHTTPServer(("127.0.0.1", 8090), Handler).serve_forever()
+    host = os.environ.get("TRANSLATOR_HOST", "127.0.0.1")
+    # Fail startup if either model is absent or cannot load; health must reflect readiness.
+    model("pt-en")
+    model("en-pt")
+    print(f"Mundi translator: http://{host}:8090", flush=True)
+    ThreadingHTTPServer((host, 8090), Handler).serve_forever()
