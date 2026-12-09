@@ -81,7 +81,7 @@ Em macOS/Linux, configure JAVA_HOME para Java 21 e rode `./mvnw spring-boot:run`
 - Descoberta por palavras do assunto; normalização de acentos, plural simples e erros de digitação limitados. Correspondências exatas têm prioridade; aproximações recebem aviso.
 - Enunciados estruturados com alternativas, ilustrações, fórmulas, URL de origem e versão do extrator.
 - Remoção de gabaritos e controles conhecidos, deduplicação e limite de 20 resultados.
-- Provas em PDF digital: questões objetivas em uma ou duas colunas, com recortes que preservam figuras e fórmulas. Importação por link HTTPS, filtro de assunto e questão inicial. Veja [uso e limites](docs/pdf-import.md).
+- Provas em PDF digital: questões objetivas em uma ou duas colunas, com recortes que preservam figuras e fórmulas. Importação por link HTTPS, filtro de assunto, questão inicial e janela de duas páginas. Livros grandes deixam de ser rejeitados apenas pela quantidade de páginas. Veja [uso e limites](docs/pdf-import.md).
 - Estados de carregamento, erro, ausência de resultados e avisos de falhas parciais.
 - Caderno PDF com cabeçalho, identificação do aluno, questões numeradas, espaço para resolução, páginas numeradas e referências.
 - Imagens e fórmulas incorporadas no arquivo: o PDF pode ser aberto sem conexão. A exportação informa erro quando uma mídia identificada não pode ser preservada.
@@ -142,7 +142,7 @@ A exportação foi validada ponta a ponta pelo navegador: busca de frações, do
 
 A configuração de GitHub Actions está pronta em [verify.yml.example](docs/ci/verify.yml.example). Para ativá-la, copie para `.github/workflows/verify.yml` usando uma credencial autorizada a modificar workflows. Ela executa testes Java e build frontend em cada push e pull request. A automação ainda não está ativa.
 
-Consulte a [matriz de testes e os resultados da auditoria](docs/testing.md): 188 testes Java na versão atual; quatro testes Python de tradução e 55 cenários HTTP da auditoria anterior, mais buscas ampliadas e verificações de tradução descritas na matriz. O teste real opcional pode ser repetido com `python scripts/verify-live.py`. Para validar extração e PDFs de Python, listas e Direito Constitucional pelo proxy Next.js, use `python scripts/verify-python-law.py` (requer `pypdf`). As regressões de cálculo, matrizes/vetores e ABNT podem ser repetidas com `python scripts/verify-broad-topics.py`; esses casos não representam cobertura universal da web.
+Consulte a [matriz de testes e os resultados da auditoria](docs/testing.md): 197 testes Java na versão atual; quatro testes Python de tradução e 55 cenários HTTP da auditoria anterior, mais buscas ampliadas e verificações de tradução descritas na matriz. O teste real opcional pode ser repetido com `python scripts/verify-live.py`. Para validar extração e PDFs de Python, listas e Direito Constitucional pelo proxy Next.js, use `python scripts/verify-python-law.py` (requer `pypdf`). As regressões de cálculo, matrizes/vetores e ABNT podem ser repetidas com `python scripts/verify-broad-topics.py`; esses casos não representam cobertura universal da web.
 
 ## Para estudar e evoluir
 

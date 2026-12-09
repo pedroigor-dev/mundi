@@ -4,6 +4,7 @@ No topic-specific starting URLs are used by these cases. Empty results are recor
 not replaced by mock questions. Run with all Mundi services, including SearXNG, active.
 """
 import io
+import argparse
 import json
 import re
 import time
@@ -20,6 +21,14 @@ CASES = [
     ("economia", "Economia", "oferta e demanda"),
 ]
 
+PDF_WINDOW_CASES = [
+    ("calculo", "Matemática", "Calculo de Várias Variavéis"),
+    ("contabilidade", "Contabilidade", "balanço patrimonial"),
+    ("enfermagem", "Enfermagem", "sistema cardiovascular"),
+    ("estatistica", "Estatística", "distribuição binomial"),
+    ("economia", "Economia", "oferta e demanda"),
+]
+
 
 def post(route, data):
     request = Request("http://127.0.0.1:3000" + route,
@@ -29,10 +38,14 @@ def post(route, data):
 
 
 def main():
-    artifacts = Path("output/pdf/provider-verification")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--suite", choices=["provider", "pdf-window"], default="provider")
+    args = parser.parse_args()
+    cases = PDF_WINDOW_CASES if args.suite == "pdf-window" else CASES
+    artifacts = Path(f"output/pdf/{args.suite}-verification")
     artifacts.mkdir(parents=True, exist_ok=True)
     records = []
-    for name, subject, topic in CASES:
+    for name, subject, topic in cases:
         started = time.monotonic()
         record = {"case": name, "subject": subject, "topic": topic}
         (artifacts / f"{name}.pdf").unlink(missing_ok=True)
@@ -40,11 +53,14 @@ def main():
             result = json.loads(post("/api/search", {"subject": subject, "topic": topic}))
             (artifacts / f"{name}.json").write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
             assert result["searchProvider"] == "SearXNG", "Primary search was unavailable; this is not a SearXNG validation"
-            assert not any(re.search(r"(?im)^\s*(solu[çc][aã]o|resolu[çc][aã]o|gabarito)\s*:?(?:\s*)$", item["prompt"])
+            assert not any(re.search(r"(?im)^\s*(?:(solu[çc][aã]o|resolu[çc][aã]o|gabarito)\s*:?(?:\s*)$|resp\.\s*:)", item["prompt"])
                            for item in result["items"]), "An answer section leaked into a question"
             record.update(questions=len(result["items"]), provider=result["searchProvider"],
                           sources=sorted({item["sourceName"] for item in result["items"]}),
                           warnings=result["warnings"])
+            if args.suite == "pdf-window" and name == "calculo":
+                assert result["items"], "Multivariable calculus regression: no extracted questions"
+                assert any(item["extractorVersion"] == "pdf-crop-v2" for item in result["items"])
             if result["items"]:
                 selected = result["items"][:3]
                 pdf = post("/api/exams/pdf", {"subject": subject, "topic": topic,
@@ -65,7 +81,7 @@ def main():
         (artifacts / "report.json").write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
         time.sleep(2)
     if any("error" in record for record in records):
-        raise SystemExit("One or more checks failed; inspect output/pdf/provider-verification/report.json")
+        raise SystemExit(f"One or more checks failed; inspect {artifacts / 'report.json'}")
 
 
 if __name__ == "__main__":

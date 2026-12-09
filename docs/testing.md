@@ -230,3 +230,46 @@ Essa rodada comprova uma ampliação de descoberta em áreas diferentes; não co
 universal. Google ficou desativado após acesso negado, Brave após URLs inválidas e Bing após
 resultados irrelevantes. Nenhum bloqueio foi contornado. A disponibilidade do DuckDuckGo também
 pode mudar, e Mwmbl continua sendo uma alternativa de menor cobertura, indicada na interface.
+
+
+## Extração de listas e janelas de PDF — 08/12/2026
+
+- 197 testes Java passaram; build de produção Next.js passou.
+- Uma prova sintética de 70 páginas verifica que a janela ignora páginas posteriores,
+  preserva o número real da página e mantém IDs estáveis em janelas sobrepostas.
+- Outro teste simula capa e introdução: a busca amplia a leitura de duas para até seis
+  páginas quando não extrai questões, sem acessar páginas além desse limite.
+- Questões que podem continuar fora da janela são omitidas. Respostas abreviadas com
+  `Resp.` são cortadas; referências a subitens ausentes são rejeitadas.
+- Testes de títulos usam palavras de temas diferentes, sem URLs ou exceções por matéria.
+- O endpoint rejeitou `firstPage` igual a 0, -1 e 10001 com HTTP 400.
+- Importação real do livro `https://docs.ufpr.br/~jrrb/CM042.pdf`: 192 páginas, leitura
+  manual 1–2 aceita, zero questões nesse trecho e aviso explícito; não houve rejeição
+  pelo limite antigo de 60 páginas.
+
+Repetição da regressão real: `python scripts/verify-search-provider.py --suite pdf-window`,
+com backend, frontend, SearXNG e `pypdf` disponíveis. O caso de cálculo mantém inclusive
+os erros de acentuação digitados pelo usuário. O teste exige questões extraídas nesse caso,
+valida a exportação e registra contagens, fontes, avisos e tempos das outras matérias.
+Artefatos: `output/pdf/pdf-window-verification/` (ignorado pelo Git).
+
+| Consulta | Questões | Amostra exportada | Páginas do PDF |
+| --- | ---: | ---: | ---: |
+| Matemática / Calculo de Várias Variavéis | 5 | 3 | 3 |
+| Contabilidade / balanço patrimonial | 3 | 3 | 4 |
+| Enfermagem / sistema cardiovascular | 14 | 3 | 3 |
+| Estatística / distribuição binomial | 2 | 2 | 2 |
+| Economia / oferta e demanda | 4 | 3 | 3 |
+
+As cinco consultas finais produziram questões reais e PDFs. Cálculo passou de zero para
+cinco questões na consulta relatada. Foram conferidas as três páginas da amostra de cálculo
+e páginas de amostras das demais matérias; fórmulas, tabelas e referências permaneceram
+visíveis. A inspeção também corrigiu o tamanho dos recortes na nova versão do extrator,
+com regressão automatizada para as versões v1 e v2.
+
+Os resultados variam com disponibilidade e ranking: Enfermagem retornou 20 questões
+numa rodada e 14 na última. A leitura inicial de duas páginas sozinha havia retornado
+zero em Estatística; a expansão limitada a seis recuperou duas questões. Não há
+garantia de extrair qualquer PDF: bloqueios, imagens sem OCR, cabeçalhos não reconhecidos
+e questões depois da janela ainda podem produzir somente links e avisos. Nenhuma URL
+ou matéria foi adicionada a discovery-hints.json nesta correção.
