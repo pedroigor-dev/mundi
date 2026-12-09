@@ -6,6 +6,7 @@ import br.com.mundi.crawl.SourceFailure;
 import br.com.mundi.extraction.ExerciseExtractor;
 import br.com.mundi.extraction.GenericExerciseExtractor;
 import br.com.mundi.extraction.PdfExerciseExtractor;
+import br.com.mundi.extraction.EssayProposalExtractor;
 import br.com.mundi.source.Source;
 import br.com.mundi.source.SourceCatalog;
 import java.io.IOException;
@@ -28,6 +29,7 @@ public class WebDiscovery {
     private final ExerciseExtractor extractor;
     private final GenericExerciseExtractor generic;
     private final PdfExerciseExtractor pdf;
+    private final EssayProposalExtractor essays = new EssayProposalExtractor();
 
     public WebDiscovery(WebSearchClient client, PageFetcher fetcher, UrlPolicy policy,
                         SourceCatalog catalog, ExerciseExtractor extractor, GenericExerciseExtractor generic) {
@@ -53,6 +55,8 @@ public class WebDiscovery {
         var warnings = new ArrayList<String>();
         int visited = 0;
         String provider = "";
+        boolean essay = SearchQueries.isEssay(request);
+        if (essay) warnings.add("Busca de propostas de redação: extraímos o comando e os textos de apoio reconhecidos. Redações prontas e dicas ficam como links de consulta.");
         var plan = DiscoveryHints.plan(request);
         var effective = new SearchRequest(request.subject(), plan.topic());
         var seedUrls = plan.seeds().stream().map(DiscoveryHints.Seed::url).collect(java.util.stream.Collectors.toSet());
@@ -100,7 +104,7 @@ public class WebDiscovery {
                             || TextSearch.tokens(effective.topic()).stream().anyMatch(word ->
                             TextSearch.matchesApproximately(hit.title() + " " + hit.url(), word)))
                     .sorted(java.util.Comparator.comparingInt((WebSearchClient.Hit hit) ->
-                            seedUrls.contains(hit.url()) ? -100 : -rank(hit, effective.topic())))
+                            seedUrls.contains(hit.url()) ? -100 : -rank(hit, effective.topic()) - (essay ? essayRank(hit) : 0)))
                     .toList()).stream()
                     .sorted(java.util.Comparator.comparingInt(hit -> seedUrls.contains(hit.url()) ? -1 : 0))
                     .limit(16).toList();
@@ -119,6 +123,10 @@ public class WebDiscovery {
                                     "generic-pt-v1", null, null, List.of()));
                     try {
                         if (uri.getPath().toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")) {
+                            if (essay) {
+                                pages.add(new Page(uri.toString(), hit.title(), "unrecognized"));
+                                continue; // Numbered exam extraction does not preserve essay support-text boundaries yet.
+                            }
                             var extracted = extractPdf(uri, hit.title(), effective, deadline, warnings, seedUrls.contains(uri.toString()));
                             visited++;
                             extracted.stream().limit(seedUrls.size() > 1 ? 10 : 20)
@@ -128,21 +136,19 @@ public class WebDiscovery {
                         }
                         var page = fetcher.fetch(uri, source);
                         visited++;
-                        var extracted = !TextSearch.matchesApproximately(page.title() + " " + page.body().text(), effective.topic())
-                                ? List.<SearchResult.Exercise>of() : source.version().equals("generic-pt-v1")
-                                ? generic.extract(page, source, uri.toString())
-                                : extractor.extract(page, source, uri.toString());
+                        var extracted = extractHtml(page, source, uri.toString(), effective);
                         for (var item : extracted) items.putIfAbsent(item.contentHtml(), item);
                         status = extracted.isEmpty() ? "unrecognized" : "extracted";
                         if (extracted.isEmpty() && attempted < 8 && System.nanoTime() < deadline
-                                && TextSearch.matchesApproximately(page.title() + " " + page.body().text(), effective.topic())) {
+                                && topicMatches(page.title() + " " + page.body().text(), effective)) {
                             for (var link : page.select("a[href]")) {
                                 String target = link.absUrl("href");
                                 String label = TextSearch.normalize(link.text() + " " + target);
-                                boolean isPdf = target.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf");
+                                boolean isPdf = target.toLowerCase(java.util.Locale.ROOT).contains(".pdf");
+                                if (essay && isPdf) continue;
                                 if (label.matches(".*(gabarito|resoluc|soluc).*")
                                         || (!isPdf && !(exerciseHint(new WebSearchClient.Hit(target, link.text()))
-                                        && TextSearch.matchesApproximately(label, effective.topic())))) continue;
+                                        && topicMatches(label, effective)))) continue;
                                 URI child;
                                 try { child = WebSearchClient.normalizeUrl(target); }
                                 catch (IllegalArgumentException invalid) { continue; }
@@ -156,8 +162,7 @@ public class WebDiscovery {
                                             request.subject(), "body", "h1,h2,h3,h4,p", "script,style,nav,footer,aside",
                                             "generic-pt-v1", null, null, List.of());
                                     var childPage = fetcher.fetch(child, childSource);
-                                    childItems = TextSearch.matchesApproximately(childPage.title() + " " + childPage.body().text(), effective.topic())
-                                            ? generic.extract(childPage, childSource, child.toString()) : List.of();
+                                    childItems = extractHtml(childPage, childSource, child.toString(), effective);
                                 }
                                 visited++;
                                 childItems.forEach(item -> items.putIfAbsent(item.contentHtml(), item));
@@ -181,6 +186,27 @@ public class WebDiscovery {
                 List.copyOf(warnings), visited, provider);
     }
 
+    private List<SearchResult.Exercise> extractHtml(org.jsoup.nodes.Document page, Source source, String url, SearchRequest request) {
+        if (SearchQueries.isEssay(request)) return essays.extract(page, source, url, request.topic());
+        if (!TextSearch.matchesApproximately(page.title() + " " + page.body().text(), request.topic())) return List.of();
+        return source.version().equals("generic-pt-v1") ? generic.extract(page, source, url) : extractor.extract(page, source, url);
+    }
+
+    private boolean topicMatches(String text, SearchRequest request) {
+        return SearchQueries.isEssay(request) ? EssayProposalExtractor.matchesTopic(text, request.topic())
+                : TextSearch.matchesApproximately(text, request.topic());
+    }
+
+    private int essayRank(WebSearchClient.Hit hit) {
+        String text = TextSearch.normalize(hit.title() + " " + hit.url());
+        int score = text.contains("redacao") ? 30 : 0;
+        if (text.contains("proposta")) score += 35;
+        if (text.contains("motivadores")) score += 15;
+        if (text.matches(".*(redacoes.prontas|redacao.pronta|redacao.modelo).*")) score -= 30;
+        if (URI.create(hit.url()).getPath().endsWith(".pdf")) score -= 50;
+        return score;
+    }
+
     private List<SearchResult.Exercise> extractPdf(URI uri, String title, SearchRequest request,
                                                   long deadline, List<String> warnings, boolean reviewedList) throws IOException {
         policy.verify(uri, uri.getHost());
@@ -198,7 +224,7 @@ public class WebDiscovery {
 
     private boolean exerciseHint(WebSearchClient.Hit hit) {
         String text = TextSearch.normalize(hit.title() + " " + hit.url());
-        return text.matches(".*(exercic|exercise|questoes|questao|quiz|pratica|practice|problem.set|\\.pdf|prova).*");
+        return text.matches(".*(exercic|exercise|questoes|questao|quiz|pratica|practice|problem.set|\\.pdf|prova|redacao).*");
     }
 
     private int rank(WebSearchClient.Hit hit, String topic) {

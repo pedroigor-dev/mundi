@@ -70,7 +70,8 @@ public class SearchService {
         var sources = catalog.all().stream()
                 .filter(source -> matchesSubject(source, request.subject()))
                 .toList();
-        if (sources.isEmpty()) {
+        if (SearchQueries.isEssay(request)) sources = List.of();
+        if (sources.isEmpty() && !SearchQueries.isEssay(request)) {
             var subjects = catalog.all().stream().map(Source::subject).distinct()
                     .filter(subject -> TextSearch.matchesApproximately(subject, request.subject())).toList();
             if (subjects.size() == 1) {
@@ -79,7 +80,7 @@ public class SearchService {
                 warnings.add("Matéria interpretada como " + corrected + ". Confira se era essa a sua intenção.");
             }
         }
-        if (sources.isEmpty() && discovery == null) {
+        if (sources.isEmpty() && discovery == null && !SearchQueries.isEssay(request)) {
             // Unknown subjects can still match a topic in the broad publisher indexes.
             sources = catalog.all().stream()
                     .filter(source -> source.name().equals("Brasil Escola")).toList();

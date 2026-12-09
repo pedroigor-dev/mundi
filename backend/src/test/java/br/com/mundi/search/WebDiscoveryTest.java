@@ -16,6 +16,18 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class WebDiscoveryTest {
+    @Test void writingSearchDoesNotReturnMultipleChoiceQuestions() throws Exception {
+        when(catalog.all()).thenReturn(List.of());
+        when(client.search(anyString())).thenReturn(new WebSearchClient.Results(List.of(
+                new WebSearchClient.Hit("https://example.org/proposta", "Proposta de redação sobre inclusão digital")), "SearXNG"));
+        when(fetcher.fetch(any(), any())).thenReturn(Jsoup.parse("<article><h2>Proposta de redação</h2>"
+                + "<p>Escreva uma carta sobre inclusão digital, apresentando seu ponto de vista e propondo ações para melhorar o acesso.</p></article>"));
+        var result = discovery.discover(new SearchRequest("Redação", "Inclusão digital"), deadline());
+        assertThat(result.items()).hasSize(1);
+        assertThat(result.items().getFirst().extractorVersion()).isEqualTo("essay-v1");
+        when(fetcher.fetch(any(), any())).thenReturn(Jsoup.parse("<h2>Questão 1</h2><p>Qual é o conceito de inclusão digital?</p>"));
+        assertThat(discovery.discover(new SearchRequest("Redação", "Inclusão digital"), deadline()).items()).isEmpty();
+    }
     @org.junit.jupiter.api.Test void visitsDifferentHostsBeforeRepeatedResults() {
         var first = new WebSearchClient.Hit("https://example.org/a", "A");
         var duplicateHost = new WebSearchClient.Hit("https://www.example.org/b", "B");
