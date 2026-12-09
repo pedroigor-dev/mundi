@@ -34,29 +34,39 @@ constante nem uma garantia de capacidade sob carga. Compile uma imagem por vez.
 
 ## Publicação sem custo
 
-Restrição definida: **sem custo e sem cartão**. Oracle Always Free foi descartada
-porque o cadastro exige cartão para verificação. O próximo provedor a avaliar é Render,
-que anuncia Docker gratuito sem cartão. Não há conta vinculada nem deploy público
-confirmado por este guia.
+Restrição definida: **sem custo e sem cartão**. O `render.yaml` cria quatro serviços
+`plan: free`, sem banco, disco persistente ou autoscaling. A conta Render já foi acessada;
+a publicação só estará confirmada após verificar os quatro serviços e uma busca com PDF
+no endereço público.
 
-O Compose é a referência testada, não um blueprint pronto para Render. Antes de publicar
-serviços separados, é necessário configurar os endereços reais, controlar o acesso entre
-eles, reaplicar os limites de uso na entrada pública e testar sob a memória/CPU da faixa
-gratuita. As imagens do Java e do tradutor foram verificadas com limite de 1 GiB cada;
-isso não prova que a mesma configuração cabe em 512 MiB.
+No Render: New > Blueprint > repositório `pedroigor-dev/mundi` > branch `main`.
+Revise que os quatro serviços estão Free e que o total é zero. Não adicionar cartão nem
+aceitar upgrade. A conexão por repositório público não habilita deploy automático; para
+atualizar, sincronize o blueprint e faça deploy manual dos serviços alterados.
 
-- [Docker no Render sem cartão](https://render.com/hosting/docker)
+Os nomes `mundi-pedroigor-{web,api,search,translator}` têm URLs previstas no blueprint.
+**Confira os endereços atribuídos pelo Render**. Se houver sufixos de colisão, atualize
+`MUNDI_API_URL`, `MUNDI_SEARXNG_URL`, `MUNDI_TRANSLATION_URL` e `MUNDI_HEALTH_URLS`.
 
-Hugging Face não é tratado como gratuito garantido: sua documentação atual exige plano
-pago para criar Spaces Docker/Gradio, mesmo com CPU Basic sem cobrança por hora.
-Render oferece serviços gratuitos, mas informa suspensão após 15 minutos sem uso e
-750 horas mensais compartilhadas por workspace. Esses limites tornam quatro serviços
-gratuitos independentes uma escolha que precisa de avaliação, não um deploy equivalente.
-O primeiro acesso após suspensão pode falhar enquanto as dependências acordam; isso
-precisa ser tratado e conferido antes de divulgar o beta.
+Como Free não recebe tráfego privado, as dependências usam HTTPS com uma chave de serviço
+compartilhada, gerada pelo Render no grupo `mundi-service-auth`. Nunca colocar essa chave
+em `NEXT_PUBLIC_*`, no navegador ou no Git. API, tradução e busca recusam chamadas sem
+chave; somente healthchecks são públicos. O buscador aceita apenas `/search` autenticado.
 
-- [Hugging Face Spaces](https://huggingface.co/docs/hub/en/spaces-overview)
+A interface aplica um orçamento global por instância de dez operações por minuto, com
+rajada de dez, sem confiar em IP encaminhado pelo visitante. Antes de uma operação,
+verifica em paralelo as dependências (até três minutos de inicialização). Não há ping
+periódico para impedir a suspensão. O healthcheck `/api/live` da interface é independente.
+Java usa heap de 256 MiB; os containers devem ser testados com teto total de 512 MiB.
+
+Render suspende serviços após 15 minutos sem uso e compartilha 750 horas mensais por
+workspace, inclusive com outros projetos existentes. Quatro serviços ligados continuamente
+não cabem nessa franquia. Ao esgotar horas, ficam suspensos; sem cartão, exceder banda ou
+builds também suspende serviços ou novos builds. O beta é uma demonstração sob esses limites,
+não uma garantia de disponibilidade. Scraping também depende da aceitação do IP da hospedagem.
+
 - [Limites gratuitos do Render](https://render.com/docs/free)
+- [Docker no Render sem cartão](https://render.com/hosting/docker)
 
 ## Antes de abrir à internet
 

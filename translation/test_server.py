@@ -4,6 +4,15 @@ import server
 
 
 class TranslationTests(unittest.TestCase):
+    def test_unauthorized_request_never_runs_inference(self):
+        handler = Mock()
+        handler.headers = {"X-Mundi-Service-Key": "wrong"}
+        with patch.object(server, "SERVICE_KEY", "test-only-key-01234567890123456789"), patch.object(server, "translate") as translate:
+            server.Handler.do_POST(handler)
+            handler.reply.assert_called_once_with(401, {"error": "Unauthorized"})
+            translate.assert_not_called()
+            self.assertTrue(handler.close_connection)
+
     def setUp(self):
         server.translate.cache_clear()
 

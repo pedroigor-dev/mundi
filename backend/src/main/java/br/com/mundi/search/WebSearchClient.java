@@ -38,8 +38,11 @@ public class WebSearchClient {
     @org.springframework.beans.factory.annotation.Autowired
     public WebSearchClient(ObjectMapper mapper, @Value("${MUNDI_BRAVE_SEARCH_KEY:}") String braveKey,
                            @Value("${MUNDI_SEARXNG_URL:http://127.0.0.1:8088}") String searxngUrl,
-                           @Value("${MUNDI_SEARXNG_TRUSTED_HTTP_ORIGIN:}") String trustedHttpOrigin) {
-        this(mapper, braveKey, searxngUrl, trustedHttpOrigin, WebSearchClient::fetch);
+                           @Value("${MUNDI_SEARXNG_TRUSTED_HTTP_ORIGIN:}") String trustedHttpOrigin,
+                           @Value("${MUNDI_SERVICE_KEY:}") String serviceKey) {
+        this(mapper, braveKey, searxngUrl, trustedHttpOrigin,
+                (url, token) -> fetch(url, token,
+                        url.startsWith(endpoint(searxngUrl, trustedHttpOrigin) + "/search?") ? serviceKey : ""));
     }
 
     WebSearchClient(ObjectMapper mapper, String braveKey, String searxngUrl, Transport transport) {
@@ -101,11 +104,12 @@ public class WebSearchClient {
         throw new IOException("Nenhum provedor de busca está disponível. Tente novamente mais tarde.");
     }
 
-    private static String fetch(String url, String token) throws IOException {
+    private static String fetch(String url, String token, String serviceKey) throws IOException {
         var request = Jsoup.connect(url).ignoreContentType(true).ignoreHttpErrors(true)
                 .followRedirects(false).timeout(10_000).maxBodySize(1_000_000)
                 .userAgent("Mundi/1.0 (educational exercise discovery)").header("Accept", "application/json");
         if (!token.isBlank()) request.header("X-Subscription-Token", token);
+        if (!serviceKey.isBlank()) request.header("X-Mundi-Service-Key", serviceKey);
         var response = request.execute();
         if (response.statusCode() != 200) {
             throw new IOException("Índice de busca indisponível ou com limite de consultas atingido.");

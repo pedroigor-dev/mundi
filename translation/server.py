@@ -1,6 +1,7 @@
 """Private translation worker. No external requests during inference."""
 
 import json
+import hmac
 import os
 import re
 import threading
@@ -13,6 +14,7 @@ import sentencepiece
 
 ROOT = Path(__file__).resolve().parent / "models"
 CAPACITY = threading.Lock()
+SERVICE_KEY = os.environ.get("MUNDI_SERVICE_KEY", "")
 
 
 @lru_cache(maxsize=2)
@@ -97,6 +99,11 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200 if self.path == "/health" else 404, {"status": "up"})
 
     def do_POST(self):
+        if SERVICE_KEY and not hmac.compare_digest(
+                SERVICE_KEY.encode(), self.headers.get("X-Mundi-Service-Key", "").encode()):
+            self.close_connection = True
+            self.reply(401, {"error": "Unauthorized"})
+            return
         if self.path != "/translate":
             self.reply(404, {"error": "Not found"})
             return
@@ -125,9 +132,12 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    if os.environ.get("MUNDI_REQUIRE_SERVICE_KEY") == "true" and len(SERVICE_KEY) < 32:
+        raise RuntimeError("A service key of at least 32 characters is required")
     host = os.environ.get("TRANSLATOR_HOST", "127.0.0.1")
+    port = int(os.environ.get("PORT", "8090"))
     # Fail startup if either model is absent or cannot load; health must reflect readiness.
     model("pt-en")
     model("en-pt")
-    print(f"Mundi translator: http://{host}:8090", flush=True)
-    ThreadingHTTPServer((host, 8090), Handler).serve_forever()
+    print(f"Mundi translator listening on port {port}", flush=True)
+    ThreadingHTTPServer((host, port), Handler).serve_forever()

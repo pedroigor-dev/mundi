@@ -273,6 +273,7 @@ export default function Home() {
               {pdfUrl && <button type="button" className="ghost" disabled={busy} onClick={() => setPdfUrl('')}>{language === 'pt-BR' ? 'Voltar à busca na web' : 'Back to web search'}</button>}
             </details>
             <LiquidButton type="submit" busy={busy} disabled={busy}>{translating ? t.translating : busy ? t.searching : pdfUrl.trim() ? (language === 'pt-BR' ? 'Importar questões' : 'Import questions') : t.search}</LiquidButton>
+            {busy && <p role="status">{t.startupHint}</p>}
           </form>
         </section>}
 

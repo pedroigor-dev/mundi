@@ -17,6 +17,8 @@ import tools.jackson.databind.ObjectMapper;
 public class TranslationClient {
     private final ObjectMapper mapper;
     private final URI endpoint;
+    @Value("${MUNDI_SERVICE_KEY:}")
+    private String serviceKey = "";
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
 
     public TranslationClient(ObjectMapper mapper,
@@ -30,6 +32,7 @@ public class TranslationClient {
         try {
             var request = HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(180))
                     .header("Content-Type", "application/json")
+                    .header("X-Mundi-Service-Key", serviceKey)
                     .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(
                             Map.of("texts", texts, "direction", direction)))).build();
             var response = http.send(request, HttpResponse.BodyHandlers.ofString());

@@ -5,6 +5,39 @@ type ProxyOptions = {
   pdf?: boolean;
 };
 
+// A bounded, instance-wide budget: never trust client-supplied forwarded IPs.
+let tokens = 10;
+let refilledAt = Date.now();
+let readyUntil = 0;
+let waking: Promise<void> | undefined;
+
+function admitRequest() {
+  const now = Date.now();
+  tokens = Math.min(10, tokens + Math.max(0, now - refilledAt) / 6000);
+  refilledAt = now;
+  if (tokens < 1) return false;
+  tokens--;
+  return true;
+}
+
+async function wakeDependencies() {
+  const urls = process.env.MUNDI_HEALTH_URLS?.split(',').filter(Boolean) ?? [];
+  if (!urls.length || Date.now() < readyUntil) return;
+  if (!waking) {
+    waking = Promise.all(urls.map(async url => {
+      // Only operator-configured URLs, never URLs from a request.
+      const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(180_000) });
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw new Error('Dependency is starting');
+      }
+      const health = await response.json();
+      if (String(health.status).toLowerCase() !== 'up') throw new Error('Dependency is not ready');
+    })).then(() => { readyUntil = Date.now() + 120_000; }).finally(() => { waking = undefined; });
+  }
+  await waking;
+}
+
 function backendUrl() {
   const configured = process.env.MUNDI_API_URL;
   if (!configured && process.env.NODE_ENV === 'production') {
@@ -44,6 +77,11 @@ async function readJson(request: Request, limit: number) {
 export async function proxyBackend(request: Request, options: ProxyOptions) {
   let body: string | undefined;
   const headers = new Headers({ 'Cache-Control': 'no-store' });
+  if (request.method === 'POST' && process.env.MUNDI_PUBLIC_LIMITS === 'true' && !admitRequest()) {
+    headers.set('Retry-After', '6');
+    return Response.json({ detail: 'O beta está ocupado. Aguarde alguns segundos e tente novamente.' },
+      { status: 429, headers });
+  }
   if (request.method === 'POST') {
     try {
       body = JSON.stringify(await readJson(request, options.bodyLimit ?? 4096));
@@ -55,9 +93,15 @@ export async function proxyBackend(request: Request, options: ProxyOptions) {
   }
 
   try {
+    const serviceKey = process.env.MUNDI_SERVICE_KEY ?? '';
+    if (process.env.MUNDI_REQUIRE_SERVICE_KEY === 'true' && serviceKey.length < 32) {
+      throw new Error('Service key missing');
+    }
+    if (request.method === 'POST') await wakeDependencies();
+    request.signal.throwIfAborted();
     const response = await fetch(`${backendUrl().replace(/\/$/, '')}${options.path}`, {
       method: request.method,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Mundi-Service-Key': serviceKey },
       body,
       cache: 'no-store',
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(options.timeoutMs)]),

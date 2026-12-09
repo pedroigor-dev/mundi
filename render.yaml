@@ -1,0 +1,66 @@
+# Explicitly free. No databases, disks, paid workers or autoscaling.
+services:
+  - type: web
+    name: mundi-pedroigor-search
+    runtime: docker
+    plan: free
+    region: ohio
+    rootDir: search
+    healthCheckPath: /healthz
+    autoDeployTrigger: 'off'
+    envVars:
+      - fromGroup: mundi-service-auth
+      - key: SEARXNG_SECRET
+        generateValue: true
+  - type: web
+    name: mundi-pedroigor-translator
+    runtime: docker
+    plan: free
+    region: ohio
+    rootDir: translation
+    healthCheckPath: /health
+    autoDeployTrigger: 'off'
+    envVars:
+      - fromGroup: mundi-service-auth
+  - type: web
+    name: mundi-pedroigor-api
+    runtime: docker
+    plan: free
+    region: ohio
+    rootDir: backend
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: 'off'
+    envVars:
+      - fromGroup: mundi-service-auth
+      - key: JAVA_TOOL_OPTIONS
+        value: '-Xmx256m -Xss512k -XX:MaxDirectMemorySize=32m -XX:ReservedCodeCacheSize=48m -XX:+ExitOnOutOfMemoryError -Djava.awt.headless=true -Dcom.sun.security.enableAIAcaIssuers=true -Dcom.sun.security.allowedAIALocations=http://secure.globalsign.com/cacert/rnpicpedugr46ovtlsca2025.crt'
+      - key: SERVER_TOMCAT_THREADS_MAX
+        value: '16'
+      - key: MUNDI_SEARXNG_URL
+        value: https://mundi-pedroigor-search.onrender.com
+      - key: MUNDI_TRANSLATION_URL
+        value: https://mundi-pedroigor-translator.onrender.com
+  - type: web
+    name: mundi-pedroigor-web
+    runtime: docker
+    plan: free
+    region: ohio
+    healthCheckPath: /api/live
+    autoDeployTrigger: 'off'
+    envVars:
+      - fromGroup: mundi-service-auth
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=256
+      - key: MUNDI_PUBLIC_LIMITS
+        value: 'true'
+      - key: MUNDI_API_URL
+        value: https://mundi-pedroigor-api.onrender.com
+      - key: MUNDI_HEALTH_URLS
+        value: https://mundi-pedroigor-api.onrender.com/actuator/health,https://mundi-pedroigor-search.onrender.com/healthz,https://mundi-pedroigor-translator.onrender.com/health
+envVarGroups:
+  - name: mundi-service-auth
+    envVars:
+      - key: MUNDI_SERVICE_KEY
+        generateValue: true
+      - key: MUNDI_REQUIRE_SERVICE_KEY
+        value: 'true'
