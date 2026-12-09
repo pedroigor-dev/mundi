@@ -9,6 +9,38 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.*;
 
 class PdfExerciseExtractorTest {
+    @org.junit.jupiter.api.Test void mixedTopicHeadingDoesNotIncludeUnrelatedQuestions() throws Exception {
+        try (var doc = new PDDocument()) {
+            doc.addPage(new PDPage());
+            try (var stream = new PDPageContentStream(doc, doc.getPage(0))) {
+                text(stream, 35, 725, "Lista de exercicios: demanda/oferta - receita/custo");
+                text(stream, 35, 680, "1. Calcule o equilibrio entre a oferta e a demanda neste mercado.");
+                text(stream, 35, 600, "2. Determine o custo total para a producao de quarenta unidades.");
+            }
+            var bytes = new ByteArrayOutputStream();
+            doc.save(bytes);
+            var result = extractor.extract(bytes.toByteArray(), "https://example.org/list.pdf", "List", "oferta e demanda", 1, deadline());
+            assertThat(result.items()).hasSize(1);
+            assertThat(result.items().getFirst().prompt()).contains("equilibrio");
+        }
+    }
+    @org.junit.jupiter.api.Test void omitsInlineSolutionsAndQuestionsDependingOnMissingExercises() throws Exception {
+        try (var doc = new PDDocument()) {
+            doc.addPage(new PDPage());
+            try (var stream = new PDPageContentStream(doc, doc.getPage(0))) {
+                text(stream, 35, 710, "1. Calcule a probabilidade de dois sucessos em cinco tentativas.");
+                text(stream, 35, 670, "Solucao");
+                text(stream, 35, 650, "A resposta final e 0.25.");
+                text(stream, 35, 590, "2. Determine a media dos valores obtidos no exercicio 1.");
+            }
+            var bytes = new ByteArrayOutputStream();
+            doc.save(bytes);
+            var result = extractor.extract(bytes.toByteArray(), "https://example.org/list.pdf", "List", "", 1, deadline());
+            assertThat(result.items()).hasSize(1);
+            assertThat(result.items().getFirst().prompt()).doesNotContain("Solucao", "0.25");
+            assertThat(result.warnings()).anyMatch(w -> w.contains("dependem"));
+        }
+    }
     @org.junit.jupiter.api.Test void listHeadingCanSupplyTopicButUnrelatedTopicsStayExcluded() throws Exception {
         try (var doc = new PDDocument()) {
             var page = new PDPage();

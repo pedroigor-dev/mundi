@@ -200,7 +200,7 @@ public class WebDiscovery {
 
     private int rank(WebSearchClient.Hit hit, String topic) {
         int score = exerciseHint(hit) ? 2 : 0;
-        if (URI.create(hit.url()).getPath().toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")) score += 4;
+        if (URI.create(hit.url()).getPath().toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")) score += 12;
         String description = hit.title() + " " + hit.url();
         for (String word : TextSearch.tokens(topic)) {
             if (TextSearch.matchesApproximately(description, word)) score += 10;

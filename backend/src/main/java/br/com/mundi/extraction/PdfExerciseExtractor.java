@@ -84,12 +84,9 @@ public class PdfExerciseExtractor {
             }
             if (markers.size() < 2) throw new IOException("Não reconhecemos questões numeradas neste PDF. Digitalizações sem texto precisam de OCR, ainda não disponível.");
             var firstMarker = markers.getFirst();
-            String heading = segments.get(firstMarker.segment).lines.stream()
-                    .filter(line -> line.y < firstMarker.y).map(Line::text)
-                    .collect(java.util.stream.Collectors.joining(" "));
             boolean topicalList = TextSearch.tokens(topic).size() >= 2
-                    && TextSearch.matchesApproximately(heading, topic)
-                    && TextSearch.normalize(heading).matches(".*(exercic|quest|lista|prova).*");
+                    && segments.get(firstMarker.segment).lines.stream()
+                    .filter(line -> line.y < firstMarker.y).anyMatch(line -> specificListHeading(line.text, topic));
             var items = new ArrayList<Exercise>();
             var warnings = new LinkedHashSet<String>();
             var renderer = new PDFRenderer(document);
@@ -116,15 +113,31 @@ public class PdfExerciseExtractor {
                     var part = segments.get(s);
                     float top = s == start.segment ? start.y : part.top;
                     float bottom = end != null && s == end.segment ? end.y - 2 : part.bottom;
+                    final float endOfQuestion = bottom;
+                    var solution = part.lines.stream().filter(line -> line.y > top && line.y < endOfQuestion)
+                            .filter(line -> TextSearch.normalize(line.text).matches("^(solucao|resolucao|resposta)(\\s*:.*)?$"))
+                            .findFirst();
+                    if (solution.isPresent()) bottom = solution.get().y - solution.get().height - 3;
                     if (bottom - top < 8) continue;
-                    var content = part.lines.stream().filter(line -> line.y > top && line.y < bottom).toList();
+                    final float cropBottom = bottom;
+                    var content = part.lines.stream().filter(line -> line.y > top && line.y < cropBottom).toList();
                     if (content.isEmpty()) continue;
                     content.forEach(line -> text.append(line.text).append('\n'));
                     // Do not trim to the last text baseline: an alternative may be a diagram below its label.
                     crops.add(new Segment(part.page, part.left, part.right, top, bottom, content));
+                    if (solution.isPresent()) break;
                 }
                 String prompt = text.toString().strip();
                 if (prompt.length() < 30 || TextSearch.normalize(prompt).contains("gabarito")) continue;
+                var dependency = Pattern.compile("\\b(?:exercicio|questao)\\s+(\\d+)\\b").matcher(TextSearch.normalize(prompt));
+                boolean missingContext = false;
+                while (dependency.find()) {
+                    if (dependency.start() > 20 && Integer.parseInt(dependency.group(1)) != start.number) missingContext = true;
+                }
+                if (missingContext) {
+                    warnings.add("Questões que dependem de outros exercícios foram omitidas para não perder contexto.");
+                    continue;
+                }
                 // Objective questions may have two to five choices; gaps are never accepted.
                 int optionCount = 0;
                 boolean gap = false;
@@ -189,6 +202,18 @@ public class PdfExerciseExtractor {
         }
         if (!TextSearch.normalize(line.text).startsWith("questao") && !line.bold) return -1;
         return match.matches() ? Integer.parseInt(match.group(1)) : -1;
+    }
+
+    private static boolean specificListHeading(String heading, String topic) {
+        if (!TextSearch.matchesApproximately(heading, topic)
+                || !TextSearch.normalize(heading).matches(".*(exercic|quest|lista|prova).*")) return false;
+        var metadata = Set.of("lista", "listas", "exercicio", "exercicios", "questao", "questoes", "prova", "provas",
+                "resolvido", "resolvidos", "proposto", "propostos", "revisao", "funcoes", "funcao");
+        var words = TextSearch.tokens(heading).stream()
+                .filter(word -> !metadata.contains(word) && !word.matches("\\d+")).toList();
+        long relevant = words.stream().filter(word -> TextSearch.matchesApproximately(topic, word)).count();
+        // A mixed-topic list (e.g. supply/demand AND revenue/cost) cannot validate every question.
+        return !words.isEmpty() && relevant >= words.size() * 0.8;
     }
 
     private static boolean header(String text) {
