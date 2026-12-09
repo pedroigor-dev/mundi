@@ -65,12 +65,26 @@ public class PageFetcher {
             throw new IOException("Coleta da imagem não permitida pela fonte.");
         }
         var response = request(uri, host, delay);
-        if (response.statusCode() != 200 || response.contentType() == null
-                || !response.contentType().toLowerCase().startsWith("image/")
+        if (response.statusCode() != 200 || !isImagePayload(response.contentType(), response.bodyAsBytes())
                 || response.bodyAsBytes().length >= 1_000_000) {
             throw new IOException("Não foi possível obter a imagem completa.");
         }
         return response.bodyAsBytes();
+    }
+
+    // Some public image servers omit MIME. Accept only known raster signatures in that case;
+    // the PDF asset decoder still validates dimensions, byte limits and the complete image.
+    static boolean isImagePayload(String contentType, byte[] bytes) {
+        String mime = contentType == null ? "" : contentType.toLowerCase(java.util.Locale.ROOT).split(";", 2)[0].strip();
+        if (mime.startsWith("image/")) return true;
+        if (!mime.isEmpty() && !mime.equals("application/octet-stream")) return false;
+        if (bytes.length < 12) return false;
+        boolean png = java.util.Arrays.equals(java.util.Arrays.copyOf(bytes, 8),
+                new byte[]{(byte) 137, 80, 78, 71, 13, 10, 26, 10});
+        boolean jpeg = bytes[0] == (byte) 255 && bytes[1] == (byte) 216 && bytes[2] == (byte) 255;
+        String header = new String(bytes, 0, 12, java.nio.charset.StandardCharsets.ISO_8859_1);
+        return png || jpeg || header.startsWith("GIF87a") || header.startsWith("GIF89a")
+                || header.startsWith("RIFF") && header.substring(8, 12).equals("WEBP");
     }
 
     public synchronized byte[] fetchPdf(URI uri) throws IOException {

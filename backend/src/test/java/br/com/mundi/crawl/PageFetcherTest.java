@@ -14,6 +14,14 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class PageFetcherTest {
+    @Test void recognizesMissingMimeOnlyForKnownRasterSignatures() {
+        byte[] webp = java.util.Base64.getDecoder().decode("UklGRhwAAABXRUJQVlA4TA8AAAAvD8ACAAcQ/Y/+ByKi/wEA");
+        assertThat(PageFetcher.isImagePayload(null, webp)).isTrue();
+        assertThat(PageFetcher.isImagePayload("application/octet-stream", webp)).isTrue();
+        assertThat(PageFetcher.isImagePayload("text/html", webp)).isFalse();
+        assertThat(PageFetcher.isImagePayload(null, "<html>Not an image</html>".getBytes(StandardCharsets.UTF_8))).isFalse();
+        assertThat(PageFetcher.isImagePayload(null, new byte[2])).isFalse();
+    }
     private final Source source = new Source("Test", "example.com", "https://example.com/index", "Math",
             "article", "h2", "script", "3", null, null, List.of());
     private final URI target = URI.create("https://example.com/exercises");

@@ -11,6 +11,20 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class ExamAssetsTest {
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "UklGRjwAAABXRUJQVlA4IDAAAADQAQCdASoQAAwAAUAmJaACdLoB+AADsAD+8ut//NgVzXPv9//S4P0uD9Lg/9KQAAA=",
+            "UklGRhwAAABXRUJQVlA4TA8AAAAvD8ACAAcQ/Y/+ByKi/wEA"})
+    void convertsAuthorialLossyAndLosslessWebpFixturesWithoutLosingPixels(String encoded) throws Exception {
+        var raster = ExamAssets.normalize(java.util.Base64.getDecoder().decode(encoded));
+        assertThat(raster.width()).isEqualTo(16);
+        assertThat(raster.height()).isEqualTo(12);
+        var png = java.util.Base64.getDecoder().decode(raster.dataUri().split(",", 2)[1]);
+        var image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
+        var color = new java.awt.Color(image.getRGB(4, 4));
+        assertThat(color.getRed()).isGreaterThan(240);
+        assertThat(color.getBlue()).isLessThan(15);
+    }
     private final PageFetcher fetcher = mock(PageFetcher.class);
     private final SourceCatalog catalog = mock(SourceCatalog.class);
     private final ExamAssets assets = new ExamAssets(fetcher, catalog);
