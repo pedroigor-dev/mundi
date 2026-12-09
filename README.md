@@ -4,7 +4,7 @@ Java 21 · Spring Boot · Next.js · TypeScript
 
 **Da busca à lista de exercícios, com a origem de cada questão.**
 
-O professor informa matéria e assunto. O Mundi consulta a web pelo Mwmbl (sem chave) ou Brave (opcional), complementa com índices educacionais configurados, coleta páginas relacionadas e apresenta exercícios para revisão, remoção e download de um caderno PDF em A4, com imagens e fórmulas incorporadas. O botão PT-BR / EN-US traduz menus, questões e o PDF, com inferência local. O visual usa Three.js com dithering e transições que acompanham a busca real.
+O professor informa matéria e assunto. O Mundi consulta a web pelo SearXNG local (sem chave ou assinatura, usando DuckDuckGo), complementa com índices educacionais configurados, coleta páginas relacionadas e apresenta exercícios para revisão, remoção e download de um caderno PDF em A4, com imagens e fórmulas incorporadas. Mwmbl serve de alternativa quando o buscador local falha; Brave continua opcional. O botão PT-BR / EN-US traduz menus, questões e o PDF, com inferência local. O visual usa Three.js com dithering e transições que acompanham a busca real.
 
 Remake de um projeto pessoal de 2024, inspirado na ferramenta apresentada por [Clewerton Roque](https://www.linkedin.com/feed/update/urn:li:activity:6932708849091006464/).
 
@@ -20,7 +20,9 @@ Remake de um projeto pessoal de 2024, inspirado na ferramenta apresentada por [C
 flowchart LR
     A[Professor: matéria e assunto] --> B[Next.js / React]
     B --> C[API Spring Boot]
-    C --> W[Busca web: Mwmbl ou Brave]
+    C --> W[Busca web: SearXNG local / Brave opcional]
+    W -. indisponível .-> R[Mwmbl com aviso de cobertura reduzida]
+    R --> E
     W --> E
     C --> D[Catálogo de fontes]
     D --> E[robots.txt e política de URLs]
@@ -44,12 +46,13 @@ flowchart LR
 
 ## Rodar no Windows
 
-Requisitos: Node.js 20.9+ (CI usa 24) e **JDK 21** no PATH. O Maven Wrapper baixa o Maven; não é necessário instalá-lo. A primeira execução precisa de internet para baixar dependências.
+Requisitos: Node.js 20.9+ (CI usa 24), **JDK 21** no PATH e Docker Desktop ativo para a busca ampla gratuita. O Maven Wrapper baixa o Maven; não é necessário instalá-lo. A primeira execução precisa de internet para baixar dependências.
 
 No primeiro terminal, na raiz do projeto:
 
 ```powershell
 npm ci
+npm run dev:search
 npm run dev:api
 ```
 
@@ -60,6 +63,9 @@ npm run dev
 ```
 
 Para habilitar a tradução, instale Python 3.12 e execute uma vez `npm run setup:translation`. Em um terceiro terminal, mantenha `npm run dev:translation` rodando. O setup baixa aproximadamente 136 MB de modelos verificados; a tradução posterior roda localmente, sem API paga. Veja [instalação, limites e créditos da tradução](docs/translation.md).
+
+O buscador roda em segundo plano, somente em `127.0.0.1:8088`, e volta com o Docker Desktop.
+Sem Docker/SearXNG, o backend avisa e usa Mwmbl, cuja cobertura é menor. Veja [configuração da busca](docs/web-discovery.md), incluindo instalação em Linux/macOS, parada do serviço e troca de provedor. Não há garantia de resultados para toda consulta ou de extração de todo formato.
 
 Abra `http://localhost:3000` e experimente **Ciências → sistema solar** ou **Matemática → frações**. A API inicia em `127.0.0.1:8080`; o healthcheck é `/actuator/health`. O script Windows usa o JDK encontrado no PATH para evitar conflito com um JAVA_HOME antigo.
 
@@ -136,7 +142,7 @@ A exportação foi validada ponta a ponta pelo navegador: busca de frações, do
 
 A configuração de GitHub Actions está pronta em [verify.yml.example](docs/ci/verify.yml.example). Para ativá-la, copie para `.github/workflows/verify.yml` usando uma credencial autorizada a modificar workflows. Ela executa testes Java e build frontend em cada push e pull request. A automação ainda não está ativa.
 
-Consulte a [matriz de testes e os resultados da auditoria](docs/testing.md): 178 testes Java na versão atual; quatro testes Python de tradução e 55 cenários HTTP da auditoria anterior, mais buscas ampliadas e verificações de tradução descritas na matriz. O teste real opcional pode ser repetido com `python scripts/verify-live.py`. Para validar extração e PDFs de Python, listas e Direito Constitucional pelo proxy Next.js, use `python scripts/verify-python-law.py` (requer `pypdf`). As regressões de cálculo, matrizes/vetores e ABNT podem ser repetidas com `python scripts/verify-broad-topics.py`; esses casos não representam cobertura universal da web.
+Consulte a [matriz de testes e os resultados da auditoria](docs/testing.md): 188 testes Java na versão atual; quatro testes Python de tradução e 55 cenários HTTP da auditoria anterior, mais buscas ampliadas e verificações de tradução descritas na matriz. O teste real opcional pode ser repetido com `python scripts/verify-live.py`. Para validar extração e PDFs de Python, listas e Direito Constitucional pelo proxy Next.js, use `python scripts/verify-python-law.py` (requer `pypdf`). As regressões de cálculo, matrizes/vetores e ABNT podem ser repetidas com `python scripts/verify-broad-topics.py`; esses casos não representam cobertura universal da web.
 
 ## Para estudar e evoluir
 

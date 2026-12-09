@@ -3,9 +3,38 @@
 O campo de matéria é livre. As 15 sugestões representam o catálogo de extração já especializado,
 não uma lista de valores permitidos. Cada pesquisa também consulta um índice público da web.
 
-## Sem cadastro
+## Busca gratuita local (padrão)
 
-Por padrão, o backend usa a [API v2 do Mwmbl](https://api.mwmbl.org/api/v2/docs).
+O backend usa `MUNDI_SEARXNG_URL`, com padrão `http://127.0.0.1:8088`.
+O [SearXNG](https://docs.searxng.org/admin/installation-docker.html) roda no Docker local;
+a configuração deste projeto usa o motor DuckDuckGo, sem conta, chave ou assinatura.
+A busca é geral: não depende de cadastrar uma matéria ou um domínio de questões.
+
+Com Docker Desktop ativo, execute `npm run dev:search`. O script gera um segredo aleatório
+em `search/.env` (ignorado pelo Git) e inicia `search/compose.yaml`. O container tem imagem
+fixada por digest, memória limitada a 512 MB, volume próprio e porta publicada somente em loopback.
+Não compartilha cookies do navegador, não resolve CAPTCHAs e não usa rotação de proxies.
+Para parar: `docker compose -f search/compose.yaml stop`.
+O restart automático depende de o Docker estar rodando; após reiniciar o computador, abra o Docker Desktop.
+
+Em Linux/macOS, gere `search/.env` com `printf 'SEARXNG_SECRET=%s\n' "$(openssl rand -hex 32)" > search/.env`
+e rode `docker compose -f search/compose.yaml up -d`. Não versione esse arquivo.
+Para hospedagem, configure uma instância própria acessível pelo backend, proteja a API e aplique
+limites por usuário. Este Compose é para desenvolvimento local, não uma instalação pública.
+
+SearXNG permite vários motores, mas na validação local Google respondeu acesso negado,
+Brave produziu URLs inválidas e Bing retornou resultados irrelevantes. Esses motores ficaram
+desativados; não houve tentativa de contornar seus bloqueios. DuckDuckGo foi o motor que
+forneceu links pertinentes. Ele também pode limitar ou bloquear consultas no futuro.
+
+O backend usa até três variantes por pesquisa, intervalo de dois segundos e cache de 30 minutos.
+Resultados parciais do SearXNG geram aviso. Falhas suspendem o provedor por um minuto e ativam
+Mwmbl com aviso explícito; essa alternativa não fica presa no cache por 30 minutos.
+Uma chave `MUNDI_BRAVE_SEARCH_KEY` tem prioridade sobre SearXNG, quando configurada.
+
+## Alternativa sem serviço local
+
+Quando o buscador principal está indisponível, o backend usa a [API v2 do Mwmbl](https://api.mwmbl.org/api/v2/docs).
 Não é necessário criar conta ou fornecer chave. A API recebe os termos de matéria/assunto e o IP
 de saída do backend; não recebe os PDFs nem o currículo do desenvolvedor.
 
@@ -23,14 +52,15 @@ Revise as [condições do provedor](https://developer.mwmbl.org/terms/) antes de
 
 Para usar uma chave que você já tenha da [Brave Search API](https://api-dashboard.search.brave.com/documentation/services/web-search),
 defina `MUNDI_BRAVE_SEARCH_KEY` no ambiente do **backend** antes de iniciar `npm run dev:api`.
-Com ela definida, o backend escolhe Brave; sem ela, escolhe Mwmbl. A chave não vai para o navegador,
+Com ela definida, o backend escolhe Brave; sem ela, escolhe SearXNG local. A chave não vai para o navegador,
 não deve usar prefixo `NEXT_PUBLIC_` e não deve ser versionada. O script Java não lê `.env.local` do Next.js.
-Nenhuma assinatura ou conta é criada pelo projeto. SearXNG ainda não é um provedor implementado.
+Nenhuma assinatura ou conta é criada pelo projeto. As variáveis devem ser definidas no ambiente do backend;
+o `.env.local` do Next.js não configura o processo Java. Para desativar SearXNG, defina `MUNDI_SEARXNG_URL` vazio.
 
 ## Extração e limites
 
-1. Gera consultas de exercícios, questões e listas PDF para qualquer matéria/assunto. Quando faltam resultados com sinais de exercícios e correspondência ao assunto, tenta as próximas variantes.
-2. Prioriza correspondência ao assunto e sinais de exercícios nos títulos/URLs. Remove links óbvios de comércio, redes sociais e páginas de tags.
+1. Gera até três consultas de exercícios, questões e listas PDF para qualquer matéria/assunto. Listas revisadas já configuradas podem usar apenas a primeira consulta.
+2. Prioriza correspondência ao assunto, listas PDF e sinais de exercícios nos títulos/URLs. Visita domínios diferentes antes de repetir o mesmo domínio. Remove links óbvios de comércio, redes sociais e páginas de tags.
 3. Aceita URLs HTTPS públicas, verifica DNS e robots.txt, limita tempo, tamanho e número de páginas.
 4. Nos domínios conhecidos, usa o adaptador existente. Em outros, procura questões em português
    explicitamente numeradas com “Questão”/“Exercício”/“Pergunta” em títulos ou parágrafos, além de quizzes com títulos numéricos e alternativas estruturadas.
@@ -49,12 +79,12 @@ para A), B), C) etc. A cobertura de Direito verificada ao vivo é Direito Consti
 
 Páginas de índice podem levar a uma lista HTML relacionada ou a um PDF, com profundidade máxima de um link adicional. Não se trata de um crawler ilimitado.
 
-Há até oito candidatos iniciais, quatro tentativas de coleta externa e vinte questões no total.
+Há até dezesseis candidatos iniciais, oito tentativas de coleta externa e vinte questões no total.
 O orçamento da descoberta é de 40 segundos, verificado entre operações; uma operação em andamento pode
 acrescentar seu timeout. O catálogo complementa a busca dentro do orçamento de 65 segundos, também verificado
 entre operações. O proxy aguarda até 90 segundos. Não é uma varredura exaustiva da internet.
 
-O índice gratuito tem cobertura irregular em português: encontrar um assunto não garante encontrar uma
+Cada índice tem sua própria cobertura: encontrar um assunto não garante encontrar uma
 questão extraível. Páginas com autenticação, CAPTCHA, JavaScript necessário, falha de rede/servidor no robots ou bloqueio
 não são contornadas. Para publicar o serviço, aplique limites por usuário/IP e controle de saída de rede
 no ambiente de hospedagem, além das verificações da aplicação.
@@ -63,8 +93,8 @@ no ambiente de hospedagem, além das verificações da aplicação.
 Ele complementa o índice; **não define os assuntos permitidos**. Termos fora desse arquivo seguem
 o mesmo fluxo de consulta, coleta e extração genérica. Os avisos informam quando listas de referência
 são usadas. As questões continuam sendo baixadas das fontes; não são conteúdo cadastrado ou inventado.
-Na configuração gratuita atual, esse mecanismo não elimina a cobertura incompleta do Mwmbl.
-Brave Search já está integrado, mas só entra em uso quando uma chave é configurada.
+Esse mecanismo não elimina a cobertura incompleta dos buscadores; o fluxo amplo usa SearXNG,
+e Mwmbl fica como alternativa de disponibilidade. Brave só entra em uso quando uma chave é configurada.
 
 Um `robots.txt` ausente (404/410) permite seguir a coleta limitada. Respostas 401/403/429,
 redirecionamentos, erros 5xx e conteúdo inválido continuam interrompendo o acesso.

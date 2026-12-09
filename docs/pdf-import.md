@@ -34,7 +34,9 @@ idioma, mas o texto que faz parte da imagem permanece como no original. A interf
 - PDFs digitais, com texto selecionável, páginas verticais e layout consistente de uma ou duas colunas.
 - Reconhece `QUESTÃO 123`, número isolado em negrito e questões numeradas com enunciado na mesma linha, com sequência consistente.
 - Aceita questões abertas com comandos de atividade e questões objetivas com duas a cinco alternativas consecutivas. Uma alternativa isolada ou lacunas na sequência são rejeitadas.
-- Interrompe a coleta em seções identificadas como respostas, resoluções, gabarito ou referências. Soluções misturadas dentro de cada questão e textos compartilhados ainda exigem revisão.
+- Interrompe a coleta em seções identificadas como respostas, resoluções, gabarito ou referências. Dentro de questões, corta marcadores explícitos de solução/resolução/resposta; redações não reconhecidas ainda exigem revisão.
+- Omite questões que fazem referência explícita a outro exercício, evitando exportar atividades sem o contexto necessário.
+- Um título de lista dedicado ao assunto pode fornecer o filtro quando os enunciados não repetem o nome do capítulo. Títulos com vários assuntos não liberam a lista inteira: cada questão continua filtrada.
 - Até 20 MB, 60 páginas, 20 questões por lote e 40 segundos de extração entre operações.
 - Até três segmentos de coluna por questão. Textos compartilhados, mudanças de layout e questões muito longas exigem conferência no original; não há interpretação semântica do contexto.
 - Digitalizações sem camada textual não passam por OCR. PDFs protegidos, páginas rotacionadas e numeração ambígua não são contornados.

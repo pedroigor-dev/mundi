@@ -181,3 +181,52 @@ Repetição: `python scripts/verify-broad-topics.py`, com os servidores ativos e
 As amostras usam as três primeiras questões; os resultados ficam em diretórios ignorados pelo Git.
 A disponibilidade das fontes externas pode mudar. Uma busca sem resultados continua sendo
 possível, mesmo para assuntos aceitos pelo formulário.
+
+## Provedor amplo gratuito — SearXNG local, 08/12/2026
+
+O SearXNG passou a ser o provedor padrão, com DuckDuckGo habilitado na instância local.
+Não houve cadastro de assuntos, adição de URLs por matéria ou alteração de `discovery-hints.json`
+para esta rodada. O teste consulta a API real pelo proxy Next.js.
+
+- 188 testes Java passaram; build de produção Next.js passou.
+- Testes de provedor cobrem parsing, URLs inválidas, cache, dados parciais, queda do serviço local,
+  alternativa Mwmbl com aviso, indisponibilidade de todos os provedores e restrições do endpoint.
+- Descoberta faz até três consultas gerais, prioriza listas PDF e visita domínios distintos antes
+  de repetir um domínio. O limite é oito tentativas externas dentro do orçamento de tempo.
+- Testes de qualidade cobrem PDF com título de assunto, lista de assuntos misturados, remoção
+  de soluções intercaladas e omissão de questões que dependem explicitamente de outro exercício.
+
+| Matéria / assunto (rodada final) | Questões | Amostra exportada | Páginas do PDF |
+| --- | ---: | ---: | ---: |
+| Contabilidade / balanço patrimonial | 3 | 3 | 4 |
+| Enfermagem / sistema cardiovascular | 11 | 3 | 3 |
+| Estatística / distribuição binomial | 2 | 2 | 2 |
+| Logística / gestão de estoques | 0 | — | — |
+| Engenharia Elétrica / circuitos elétricos | 20 | 3 | 4 |
+| Economia / oferta e demanda | 4 | 3 | 3 |
+
+Os seis casos identificaram SearXNG como provedor. Cinco produziram questões e PDFs; Logística
+encontrou fontes, mas a coleta encontrou restrições/robots indisponível e formatos não reconhecidos.
+As buscas finais levaram aproximadamente 20 a 25 segundos cada nesta máquina. Quantidades podem
+variar com o ranking, a disponibilidade, os limites de tempo e os formatos das páginas.
+
+A revisão dos resultados de Estatística detectou uma solução dentro do recorte e dependência de
+outras questões; as regras gerais foram corrigidas antes da rodada final. A lista de Economia
+também continha exercícios de custos/receitas: o filtro foi corrigido para não liberar a lista
+inteira apenas porque o cabeçalho menciona oferta e demanda.
+
+Foram conferidos texto, fontes, incorporação de imagens e páginas renderizadas das amostras.
+As imagens de circuitos e a tabela do PDF de Economia permaneceram visíveis. A inspeção foi por
+amostragem, não uma revisão pedagógica de todas as questões retornadas. Recortes preservam
+a resolução e tipografia do documento original, podendo ter texto pequeno.
+
+Para repetir: `npm run dev:search`, backend/frontend ativos e `python scripts/verify-search-provider.py`
+(requer `pypdf`). Relatório JSON, resultados e PDFs ficam em `output/pdf/provider-verification/`,
+ignorado pelo Git. Resultados vazios são registrados; o teste falha em erro de transporte,
+falha na geração de PDF, vazamento reconhecido de solução ou uso de outro provedor.
+O teste não exige artificialmente que todas as buscas tenham resultados.
+
+Essa rodada comprova uma ampliação de descoberta em áreas diferentes; não comprova cobertura
+universal. Google ficou desativado após acesso negado, Brave após URLs inválidas e Bing após
+resultados irrelevantes. Nenhum bloqueio foi contornado. A disponibilidade do DuckDuckGo também
+pode mudar, e Mwmbl continua sendo uma alternativa de menor cobertura, indicada na interface.
